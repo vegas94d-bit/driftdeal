@@ -33,10 +33,13 @@ const CONFIG = {
   rearGrip: 6.4,
   frontMu: 1.08,
   rearMu: 0.92,
-  handbrakeMu: 0.25,
+  handbrakeMu: 0.55,
+  handbrakeBrakeForce: 5250, // N per rear wheel, constant longitudinal brake
   rollingDrag: 30,
   airDrag: 0.12,
   maxSpeed: 58,          // m/s (~209 km/h)
+  reverseThrottle: 2000, // N per rear wheel
+  reverseSpeedThreshold: 0.5, // m/s — engage reverse only when stopped or moving backward
   fixedDt: 1/120
 };
 const pl = window.planck;
@@ -51,7 +54,7 @@ const rearAxle = -CONFIG.carLength*0.34;
 const axleHalfWidth = CONFIG.carWidth*0.38;
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
 const keys = new Set();
-let steer = 0, handbrake = false, throttle = 0, brake = 0, accumulator = 0, lastTime = 0;
+let steer = 0, handbrake = false, throttle = 0, brake = 0, reverse = 0, accumulator = 0, lastTime = 0;
   // === ДИАГНОСТИКА РАЗГОНА ===
 let camX=0,camY=0;
 function resize(){canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)}
@@ -80,9 +83,21 @@ function applyTire(axleX, steerAngle, grip, mu, isRear, dt){
       const drive=throttle*CONFIG.engineForce/2;
       carBody.applyForce(pl.Vec2.mul(forward,drive),worldPoint,true);
     }
-    if(brake>0){
-      const braking=clamp(-vLong*massShare*12,-CONFIG.brakeForce/2,CONFIG.brakeForce/2)*brake;
-      carBody.applyForce(pl.Vec2.mul(forward,braking),worldPoint,true);
+    // Reverse thrust (rear wheels) pushes the car backward.
+    if(isRear && reverse){
+      carBody.applyForce(pl.Vec2.mul(forward,-CONFIG.reverseThrottle),worldPoint,true);
+    }
+    // Handbrake: constant longitudinal brake on rear wheels, always applies.
+    if(isRear && handbrake){
+      const hbForce=clamp(vel.length()*CONFIG.handbrakeBrakeForce,0,CONFIG.handbrakeBrakeForce);
+      carBody.applyForce(pl.Vec2.mul(forward,-hbForce),worldPoint,true);
+    }
+    // Foot brake: only when handbrake is NOT active; constant deceleration when moving forward.
+    if(!handbrake && brake>0 && vLong>0){
+      // Same saturated per-wheel magnitude as before (brakeForce/2), but constant,
+      // so it still stops the car at low speed instead of fading out with vLong.
+      const braking=clamp(CONFIG.carMass*5.5,0,CONFIG.brakeForce/2);
+      carBody.applyForce(pl.Vec2.mul(forward,-braking),worldPoint,true);
     }
     // Small rolling drag at each contact.
     carBody.applyForce(pl.Vec2.mul(forward,-vLong*CONFIG.rollingDrag/4),worldPoint,true);
@@ -92,6 +107,14 @@ function updatePhysics(dt){
   throttle=(keys.has('KeyW')||keys.has('ArrowUp'))?1:0;
   brake=(keys.has('KeyS')||keys.has('ArrowDown'))?1:0;
   handbrake=keys.has('Space');
+  // Signed longitudinal velocity along the car nose.
+  const bodyAngle=carBody.getAngle();
+  const vLongBody=pl.Vec2.dot(carBody.getLinearVelocity(),pl.Vec2(Math.cos(bodyAngle),Math.sin(bodyAngle)));
+  // Reverse engages only when stopped or already moving backward, and never while W held.
+  reverse=0;
+  if(brake && !throttle && vLongBody<CONFIG.reverseSpeedThreshold){
+    reverse=1; brake=0;
+  }
   const left=keys.has('KeyA')||keys.has('ArrowLeft'), right=keys.has('KeyD')||keys.has('ArrowRight');
   // Positive steer = positive body angle = counterclockwise = left on screen.
   const steerInput=(left?1:0)-(right?1:0);
