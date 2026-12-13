@@ -92,6 +92,10 @@ The current `_track.js` was also executed with Node.js. It runs two 90-second au
 
 Interpretation: the clean-lap driver follows the track without drifting; the full-gas driver produces a limited amount of drift without handbrake, while staying on the track in this scripted run. This is not a touge test, not a human-input test, and not evidence of good handling feel. The aggressive driver is permanently on throttle, so the two scenarios are not a broad driving-quality evaluation.
 
+### Parity caveat
+
+The vehicle substep equations and parameter values in `_track.js` match the corresponding core in `index.html`. However, `_track.js` is not a complete copy of the browser game's `stepPhysics`: the game additionally applies a curb/edge slowdown when the car is near the track edge and triggers scoring, shake, flash, and crash feedback. The standalone track harness therefore validates the core motion plus its own track/wall logic, not the complete browser gameplay loop.
+
 ## Current conclusion and next step
 
 - `_sim.js` identifies a promising experimental candidate: 0 failures in its nine scripted isolated scenarios.
