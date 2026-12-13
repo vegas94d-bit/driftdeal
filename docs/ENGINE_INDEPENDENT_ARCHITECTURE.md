@@ -7,7 +7,7 @@
 
 Separate game rules and simulation from the technology used to display and run them.
 
-The current browser build remains the playable reference until a deliberate migration decision is made. This document does not select Godot, Unity, Unreal, or another engine. It also does not require an immediate rewrite or a line-by-line port of the current JavaScript.
+The current browser build remains the playable runtime reference, while `_sim.js` is the canonical standalone vehicle-physics model for development and parameter work. These are different roles and must not be conflated. This document does not select Godot, Unity, Unreal, or another engine. It also does not require an immediate rewrite or a line-by-line port of the current JavaScript.
 
 The goal is to preserve validated behaviour and design knowledge, not necessarily the current source-code structure.
 
