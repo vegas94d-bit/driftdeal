@@ -76,6 +76,10 @@ def build_graph(osm: dict):
             oneway = "yes"
 
         for a, b in zip(refs, refs[1:]):
+            # Keep sink-only nodes in the graph too, so a one-way road endpoint
+            # can still be selected as a route destination.
+            graph.setdefault(a, [])
+            graph.setdefault(b, [])
             cost = haversine(nodes[a], nodes[b]) * penalty
             if oneway == "-1":
                 graph.setdefault(b, []).append((a, cost))
