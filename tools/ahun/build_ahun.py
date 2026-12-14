@@ -41,7 +41,7 @@ def haversine(a: tuple[float, float], b: tuple[float, float]) -> float:
 def fetch_osm() -> dict:
     south, west, north, east = BBOX
     query = (
-        f'[out:json][timeout:90];way["highway"]'
+        f'[out:json][timeout:40];way["highway"]'
         f'({south},{west},{north},{east});(._;>;);out body;'
     )
     payload = urllib.parse.urlencode({"data": query}).encode()
@@ -56,7 +56,7 @@ def fetch_osm() -> dict:
             },
         )
         try:
-            with urllib.request.urlopen(request, timeout=120) as response:
+            with urllib.request.urlopen(request, timeout=45) as response:
                 data = json.loads(response.read())
             if not isinstance(data.get("elements"), list):
                 raise ValueError(f"Unexpected Overpass response from {endpoint}")
