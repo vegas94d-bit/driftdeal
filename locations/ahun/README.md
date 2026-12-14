@@ -90,3 +90,12 @@ Generated outputs are intentionally not committed until the source route has bee
 Source GeoJSON uses WGS84 longitude/latitude; GPX elevation is stored as the third coordinate where available. The quaeldich.de GPX source page and contributor attribution should be retained in project documentation. Check the source site's terms before redistributing derived GPX data or public builds.
 
 The OSM builder uses OpenStreetMap data. Preserve attribution and comply with ODbL when redistributing OSM-derived data.
+
+
+## Vegetation prototype library
+
+Build the unplaced vegetation kit with:
+
+    python tools/ahun/build_ahun_vegetation_kit.py
+
+It exports `generated/ahun_vegetation_kit_blockout.glb`, `generated/ahun_vegetation_kit_preview.png`, and a JSON report. The first library contains tall and compact conifers, a broadleaf silhouette, and a low roadside shrub. These are reusable stylized art prototypes only; they are not botanically verified species and are not placed along the Ahun route. The coarse GEDTM30 raster is not used to scatter individual trees. Forest density, clearings, roadside setbacks, and species mix require aerial/street-level reference review before a placement pass.
