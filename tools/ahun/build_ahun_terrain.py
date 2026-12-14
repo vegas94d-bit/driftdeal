@@ -100,7 +100,23 @@ def main() -> None:
 
     fig, ax = plt.subplots(figsize=(10, 7))
     image = ax.imshow(z, cmap="terrain", origin="upper")
-    ax.set_title("Big Akhun — GEDTM30 terrain crop (source ~30 m)")
+    route_path = OUT / "route.geojson"
+    if route_path.exists():
+        route_data = json.loads(route_path.read_text(encoding="utf-8"))
+        route_feature = next(
+            (feature for feature in route_data["features"] if feature["geometry"]["type"] == "LineString"),
+            None,
+        )
+        if route_feature:
+            route_coords = route_feature["geometry"]["coordinates"]
+            route_cols, route_rows = [], []
+            for point in route_coords:
+                col, row = (~transform) * (float(point[0]), float(point[1]))
+                route_cols.append(col - 0.5)
+                route_rows.append(row - 0.5)
+            ax.plot(route_cols, route_rows, color="#20252b", linewidth=1.1, label="Candidate GPX")
+            ax.legend(loc="upper right")
+    ax.set_title("Big Akhun — GEDTM30 terrain + candidate GPX (source ~30 m)")
     ax.set_xlabel("Raster columns")
     ax.set_ylabel("Raster rows")
     fig.colorbar(image, ax=ax, label="Elevation (m)")
@@ -129,8 +145,9 @@ def main() -> None:
         "caveats": [
             "GEDTM30 is a filtered global DTM at approximately 30 m source spacing.",
             "This is a broad terrain blockout, not a detailed or surveyed road corridor.",
-            "The candidate GPX road has not yet been draped or reconciled against this surface.",
-            "The terrain mesh is a separate GLB; no road, vegetation, barriers, or buildings are included.",
+            "The candidate GPX road is exported separately and draped to this surface in the same local UTM frame.",
+            "The candidate GPX route still requires visual verification against current road maps and aerial imagery.",
+            "No vegetation, barriers, shoulders, or buildings are included.",
         ],
     }
     (OUT / "ahun_terrain_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
