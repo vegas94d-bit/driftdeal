@@ -1,0 +1,39 @@
+# Ahun candidate route QA — 01
+
+Status: preliminary review; route is not approved as a final surveyed road centerline.
+
+## Current candidate
+
+- Source: [quäldich southwest ascent from Sochi](https://www.quaeldich.de/paesse/achun/befahrungen/suedwestauffahrt-von-sotschi/)
+- GPX: [78246_8602.gpx](https://www.quaeldich.de/qdtp/anfahrten/78246_8602.gpx)
+- Track points: 454
+- Calculated horizontal length: 10,201.7 m
+- GPX elevation range: 10–662 m
+- Start anchor snap distance: 119.1 m
+- Finish anchor snap distance: 221.9 m
+- Road ribbon: 6.5 m wide, 0.16 m thick (blockout assumptions, not measured road dimensions)
+- Terrain source: GEDTM30 filtered DTM, approximately 30 m source spacing.
+
+## External cross-check
+
+The Sochi National Park visitor information describes the ascent from the Sputnik area as approximately 12 km. This is a useful broad consistency check, not proof that this GPX is the exact same road alignment: [Sochi National Park — Akhun Tower](https://npsochi.ru/mesta/turisticheskie-obekty-natsparka/bashnya-akhun/).
+
+The candidate track is approximately 10.2 km. The difference may reflect different start/end conventions or route variants. Do not scale, stretch, or append road geometry to force a 12 km match.
+
+## Review findings
+
+1. The route has 454 ordered points and builds as a continuous candidate line. The largest consecutive horizontal point gaps are approximately 70.6 m near the final points; inspect this summit approach against current road imagery before accepting it.
+2. The GPX finish is about 222 m from the selected summit anchor. The start is about 119 m from the selected Sputnik-side anchor. These are proximity checks only.
+3. The plan view contains several tight bends and a broad eastern/summit-side loop. Preserve the source track for now; do not trim or invent connecting roads without visual evidence.
+4. The 3D terrain preview displays the candidate centerline 60 m above sampled terrain for legibility only. This offset is not present in the exported road GLB.
+5. GPX elevations and GEDTM30 elevations agree broadly (mean difference +1.18 m; RMSE 4.43 m; maximum absolute difference 14.26 m), but local deviations still require review.
+
+## Next validation gate
+
+- Overlay the GPX against current OSM road centerlines and recent satellite/aerial imagery.
+- Confirm the Sputnik-side start, the summit approach, the final turn and the apparent eastern loop.
+- Only after alignment is confirmed, refine terrain resolution and road cross-section, then add shoulders, retaining cuts, barriers and markings.
+
+## Explicit limitations
+
+This package is a geometry blockout, not a surveyed reconstruction or a finished Unreal Engine level. GEDTM30 is too coarse for final road edges, retaining walls, drainage, barriers or detailed embankments. No vegetation, buildings, road furniture or collision tuning is included.
