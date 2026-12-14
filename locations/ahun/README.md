@@ -46,6 +46,12 @@ The terrain stage also runs a broad corridor screening pass:
 
 It samples the GEDTM30 surface on both sides of the candidate route at 30, 60, and 90 m offsets and exports `generated/ahun_terrain_candidates.geojson` (sample points), `generated/ahun_terrain_candidate_zones.geojson` (aggregated continuous runs), `generated/ahun_corridor_analysis.json`, and a review PNG. These are low-confidence `terrain_candidate` points only. They are not cliff, retaining-wall, guardrail, drainage, or road-edge detections; do not use them as real-world placements without imagery review. The source DTM is approximately 30 m and cannot resolve roadside details.
 
+A separate unplaced roadside art kit is built with:
+
+    python tools/ahun/build_ahun_roadside_kit.py
+
+It exports `generated/ahun_roadside_kit_blockout.glb` and a report. The kit contains provisional guardrail, concrete wall, dry-stone wall, and drainage-channel proxies. All are tagged `art_assumption`, displayed separately for review, and are not placed along the real route. The guardrail is a silhouette proxy, not an engineering-accurate or collision-rated barrier.
+
 The automated pipeline also creates an engine-neutral GLB road slab and visual previews:
 
     python -m pip install -r tools/ahun/requirements-geometry.txt
