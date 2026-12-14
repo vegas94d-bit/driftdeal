@@ -27,7 +27,7 @@ Never promote `terrain_candidate` or `art_assumption` to `map_reference` automat
 2. Calculate broad terrain gradient from the original DTM. Preserve the source cell size; do not imply that resampling creates detail.
 3. Sample terrain on both sides of the centerline at several broad offsets (initially 30, 60, and 90 m). Record left/right elevation difference and local slope estimate separately.
 4. Segment consecutive samples into broad zones with consistent slope/relief. Keep a minimum run length to avoid noisy one-cell classifications.
-5. Export a GeoJSON line or point layer whose properties include:
+5. Export both raw candidate sample points and aggregated continuous review zones. Group by side, offset, and slope band; split on non-consecutive route indices or gaps over 100 m; require at least four samples per zone. Properties include:
    - `evidence_class: terrain_candidate`
    - source raster and nominal resolution
    - route point range / along-route distance
@@ -79,4 +79,4 @@ Do not infer a guardrail from slope alone. Guardrails depend on the actual road 
 
 ## Next implementation target
 
-Implement a small offline-capable corridor analyzer that reads the existing terrain crop and route, emits broad left/right slope-candidate zones plus a review image, and includes synthetic tests for coordinate orientation, side sampling, and evidence labels. Do not generate walls or guardrails in this first pass.
+The first offline-capable analyzer now emits raw candidate points and aggregated left/right review zones. Synthetic tests cover slope bands, left-normal orientation, continuity/gap splitting, and separation by side/offset. Next, validate the resulting zone geometry against imagery and improve terrain sampling only if a higher-resolution source becomes available. Do not generate walls or guardrails from this DTM.
