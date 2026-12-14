@@ -71,5 +71,6 @@ jobs:
             locations/ahun/generated/ahun_terrain_report.json
             locations/ahun/generated/ahun_osm_comparison.json
             locations/ahun/generated/ahun_osm_comparison.png
+            locations/ahun/generated/ahun_osm_network.geojson
           if-no-files-found: error
           retention-days: 14
