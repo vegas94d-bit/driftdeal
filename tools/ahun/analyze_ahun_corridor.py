@@ -41,6 +41,17 @@ def classify_slope(angle_deg: float) -> str:
     return "very_steep"
 
 
+def left_unit_normal(tangent_xy):
+    """Return the unit left normal for an east/north projected tangent."""
+    import numpy as np
+
+    tangent = np.asarray(tangent_xy, dtype=float)
+    length = float(np.linalg.norm(tangent))
+    if length <= 1e-9:
+        raise ValueError("tangent must have non-zero length")
+    return np.array([-tangent[1], tangent[0]]) / length
+
+
 def group_candidate_runs(features: list[dict], max_gap_m: float = 100.0, min_points: int = 4) -> list[dict]:
     """Aggregate point samples into review zones without asserting real objects."""
     grouped: dict[tuple[str, float, str], list[dict]] = {}
