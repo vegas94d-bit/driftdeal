@@ -18,6 +18,7 @@ RASTER = OUT / "ahun_terrain_crop.tif"
 REPORT = OUT / "ahun_corridor_analysis.json"
 GEOJSON = OUT / "ahun_terrain_candidates.geojson"
 PREVIEW = OUT / "ahun_terrain_candidates.png"
+ZONES = OUT / "ahun_terrain_candidate_zones.geojson"
 SAMPLE_OFFSETS_M = (30.0, 60.0, 90.0)
 MIN_SLOPE_DEG = 15.0
 
@@ -38,6 +39,66 @@ def classify_slope(angle_deg: float) -> str:
     if angle_deg < 40.0:
         return "steep"
     return "very_steep"
+
+
+def group_candidate_runs(features: list[dict], max_gap_m: float = 100.0, min_points: int = 4) -> list[dict]:
+    """Aggregate point samples into review zones without asserting real objects."""
+    grouped: dict[tuple[str, float, str], list[dict]] = {}
+    for feature in features:
+        props = feature["properties"]
+        key = (props["side_of_road"], float(props["sample_offset_m"]), props["slope_band"])
+        grouped.setdefault(key, []).append(feature)
+
+    zones = []
+    for (side, offset, band), samples in grouped.items():
+        samples.sort(key=lambda item: item["properties"]["route_point_index"])
+        run = []
+
+        def emit(items: list[dict]) -> None:
+            if len(items) < min_points:
+                return
+            first = items[0]["properties"]
+            last = items[-1]["properties"]
+            coords = [item["geometry"]["coordinates"] for item in items]
+            zones.append({
+                "type": "Feature",
+                "properties": {
+                    "evidence_class": "terrain_candidate",
+                    "candidate_type": "broad_slope_review_zone",
+                    "side_of_road": side,
+                    "sample_offset_m": offset,
+                    "slope_band": band,
+                    "route_point_start": first["route_point_index"],
+                    "route_point_end": last["route_point_index"],
+                    "distance_along_start_m": first["distance_along_route_m"],
+                    "distance_along_end_m": last["distance_along_route_m"],
+                    "sample_count": len(items),
+                    "confidence": "low",
+                    "source_resolution_m": 30,
+                    "limitations": "Aggregated broad DTM samples; not a mapped cliff, wall, guardrail, or road edge.",
+                },
+                "geometry": {"type": "LineString", "coordinates": coords},
+            })
+
+        for sample in samples:
+            if run:
+                prev = run[-1]["properties"]
+                current = sample["properties"]
+                consecutive = current["route_point_index"] == prev["route_point_index"] + 1
+                distance_ok = current["distance_along_route_m"] - prev["distance_along_route_m"] <= max_gap_m
+                if not (consecutive and distance_ok):
+                    emit(run)
+                    run = []
+            run.append(sample)
+        emit(run)
+    return sorted(
+        zones,
+        key=lambda item: (
+            item["properties"]["side_of_road"],
+            item["properties"]["sample_offset_m"],
+            item["properties"]["route_point_start"],
+        ),
+    )
 
 
 def main() -> None:
@@ -156,8 +217,8 @@ def main() -> None:
             "No roadside object is generated or asserted to exist.",
         ],
     }
-    REPORT.write_text(json.dumps(report, indent=2), encoding="utf-8")
-
+    zones = group_candidate_runs(features)
+    zone_collection = {\n        "type": "FeatureCollection",\n        "name": "Ahun broad terrain-slope review zones",\n        "features": zones,\n    }\n    ZONES.write_text(json.dumps(zone_collection, ensure_ascii=False, indent=2), encoding="utf-8")\n    report["candidate_zones"] = len(zones)\n    report["zone_grouping"] = {"max_route_gap_m": 100.0, "minimum_samples_per_zone": 4}\n    report["outputs"].append(ZONES.name)\n    REPORT.write_text(json.dumps(report, indent=2), encoding="utf-8")\n
     with rasterio.open(RASTER) as ds:
         dem = ds.read(1)
         fig, ax = plt.subplots(figsize=(12, 8), dpi=160)
