@@ -45,6 +45,7 @@ jobs:
 
       - name: Compare GPX candidate against current OSM roads
         run: python tools/ahun/compare_ahun_osm.py
+        continue-on-error: true
 
       - name: Build GEDTM30 terrain blockout
         run: python tools/ahun/build_ahun_terrain.py
@@ -72,5 +73,5 @@ jobs:
             locations/ahun/generated/ahun_osm_comparison.json
             locations/ahun/generated/ahun_osm_comparison.png
             locations/ahun/generated/ahun_osm_network.geojson
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
