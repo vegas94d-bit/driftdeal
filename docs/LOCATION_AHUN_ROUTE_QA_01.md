@@ -30,12 +30,13 @@ The candidate track is approximately 10.2 km. The difference may reflect differe
 
 ## OSM comparison automation
 
-The pipeline now runs `tools/ahun/compare_ahun_osm.py` after downloading and validating the published GPX. It downloads the current drivable OSM network independently, compares every GPX point to the nearest OSM road segment in UTM 37N, and writes:
+The pipeline now runs `tools/ahun/compare_ahun_osm.py` after downloading and validating the published GPX. It downloads the current drivable OSM network independently, compares every GPX point to the nearest OSM road segment in UTM 37N, records the nearest OSM way metadata for the largest deviations, and writes:
 
 - `generated/ahun_osm_comparison.json` — distance distribution, outlier counts and worst point indices.
-- `generated/ahun_osm_comparison.png` — GPX/OSM overlay with point-to-road distance coloring.
+- `generated/ahun_osm_comparison.png` — full-route overlay plus a zoomed view of the largest deviation.
+- `generated/ahun_osm_network.geojson` — the downloaded drivable OSM network with way IDs and road tags.
 
-This is deliberately a non-destructive screening pass. It does not snap, trim, reroute or overwrite the GPX centerline. Nearest-road distance alone cannot prove alignment because parallel roads, access spurs, incomplete OSM mapping and generalized centerlines can produce misleading matches. The overlay still needs visual interpretation.
+This is deliberately a non-destructive screening pass. It does not snap, trim, reroute or overwrite the GPX centerline. Nearest-road distance alone cannot prove alignment because parallel roads, access spurs, incomplete OSM mapping and generalized centerlines can produce misleading matches. The first successful automated pass compared 454 GPX points against 3,248 OSM road segments: median nearest-road distance 2.8 m, p95 9.0 m, maximum 28.4 m, with three points above 25 m. This is a strong broad alignment signal, not proof of route identity. The largest outlier is GPX point 206; inspect its nearest OSM way and zoomed overlay before changing geometry. The overlay still needs visual interpretation.
 
 ## Next validation gate
 
