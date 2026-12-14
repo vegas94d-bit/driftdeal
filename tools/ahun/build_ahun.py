@@ -6,6 +6,7 @@ import heapq
 import json
 import math
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -20,7 +21,11 @@ ALLOWED = {
     "primary", "secondary", "tertiary", "unclassified",
     "residential", "service", "track", "living_street",
 }
-OVERPASS = "https://overpass-api.de/api/interpreter"
+OVERPASS_ENDPOINTS = (
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://maps.vk.com/osm/tools/overpass/api/",
+)
 
 
 def haversine(a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -40,13 +45,29 @@ def fetch_osm() -> dict:
         f'({south},{west},{north},{east});(._;>;);out body;'
     )
     payload = urllib.parse.urlencode({"data": query}).encode()
-    request = urllib.request.Request(
-        OVERPASS,
-        data=payload,
-        headers={"User-Agent": "Driftdeal-Ahun-LevelBuilder/1.1"},
+    errors = []
+    for endpoint in OVERPASS_ENDPOINTS:
+        request = urllib.request.Request(
+            endpoint,
+            data=payload,
+            headers={
+                "User-Agent": "Driftdeal-Ahun-LevelBuilder/1.2",
+                "Content-Type": "application/x-www-form-urlencoded",
+            },
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                data = json.loads(response.read())
+            if not isinstance(data.get("elements"), list):
+                raise ValueError(f"Unexpected Overpass response from {endpoint}")
+            print(f"OSM data source: {endpoint}")
+            return data
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ValueError) as exc:
+            errors.append(f"{endpoint}: {exc}")
+
+    raise RuntimeError(
+        "All configured Overpass endpoints failed:\\n  " + "\\n  ".join(errors)
     )
-    with urllib.request.urlopen(request, timeout=120) as response:
-        return json.loads(response.read())
 
 
 def build_graph(osm: dict):
