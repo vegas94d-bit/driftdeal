@@ -40,12 +40,23 @@ jobs:
       - name: Validate candidate route
         run: python tools/ahun/validate_ahun.py
 
-      - name: Upload candidate GeoJSON and build report
+      - name: Install mesh build dependencies
+        run: python -m pip install -r tools/ahun/requirements-geometry.txt
+
+      - name: Build 3D road ribbon and previews
+        run: python tools/ahun/build_ahun_mesh.py
+
+      - name: Upload route, GLB mesh and previews
         uses: actions/upload-artifact@v4
         with:
-          name: ahun-route-candidate
+          name: ahun-3d-road-blockout
           path: |
             locations/ahun/generated/route.geojson
             locations/ahun/generated/build_report.json
+            locations/ahun/generated/ahun_road_blockout.glb
+            locations/ahun/generated/ahun_route_plan.png
+            locations/ahun/generated/ahun_road_width_detail.png
+            locations/ahun/generated/ahun_elevation_profile.png
+            locations/ahun/generated/mesh_report.json
           if-no-files-found: error
           retention-days: 14
