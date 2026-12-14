@@ -19,6 +19,7 @@ import rasterio
 from rasterio.windows import from_bounds
 from pyproj import Transformer
 import trimesh
+from scipy.ndimage import distance_transform_edt
 
 SOURCE = (
     "https://s3.opengeohub.org/global/edtm/"
@@ -57,8 +58,18 @@ def main() -> None:
 
     if z.size == 0 or not np.isfinite(z).any():
         raise RuntimeError("DEM crop is empty or contains no valid elevations")
+    missing = ~np.isfinite(z)
+    missing_count = int(missing.sum())
+    missing_fraction = float(missing.mean())
+    if missing_count:
+        if missing_fraction > 0.02:
+            raise RuntimeError(
+                f"DEM crop has {missing_fraction:.2%} NoData; refusing unsafe interpolation"
+            )
+        nearest = distance_transform_edt(missing, return_distances=False, return_indices=True)
+        z[missing] = z[tuple(axis[missing] for axis in nearest)]
     if not np.isfinite(z).all():
-        raise RuntimeError("DEM crop contains NoData; handle mask before mesh generation")
+        raise RuntimeError("DEM still contains NoData after bounded nearest-neighbour fill")
 
     # Raster pixel centres in geographic coordinates -> local metric coordinates.
     rows, cols = np.indices(z.shape)
@@ -105,6 +116,9 @@ def main() -> None:
         "elevation_min_m": float(np.min(z)),
         "elevation_max_m": float(np.max(z)),
         "elevation_mean_m": float(np.mean(z)),
+        "nodata_cells_filled": missing_count,
+        "nodata_fraction_filled": missing_fraction,
+        "nodata_fill_method": "nearest valid raster cell; hard stop above 2%",
         "mesh_vertices": int(len(mesh.vertices)),
         "mesh_faces": int(len(mesh.faces)),
         "mesh_watertight": bool(mesh.is_watertight),
