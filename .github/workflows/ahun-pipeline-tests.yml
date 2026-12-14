@@ -40,5 +40,5 @@ jobs:
           if [ -f locations/ahun/generated/route.geojson ]; then
             python tools/ahun/validate_ahun.py
           else
-            echo "No generated route yet; geometry validation is deferred until OSM extraction succeeds."
+            echo "No generated route yet; geometry validation is deferred until a GPX or OSM source build succeeds."
           fi
