@@ -43,6 +43,9 @@ jobs:
       - name: Install terrain and mesh build dependencies
         run: python -m pip install -r tools/ahun/requirements-terrain.txt
 
+      - name: Compare GPX candidate against current OSM roads
+        run: python tools/ahun/compare_ahun_osm.py
+
       - name: Build GEDTM30 terrain blockout
         run: python tools/ahun/build_ahun_terrain.py
 
@@ -66,5 +69,7 @@ jobs:
             locations/ahun/generated/ahun_terrain_preview.png
             locations/ahun/generated/ahun_terrain_3d_preview.png
             locations/ahun/generated/ahun_terrain_report.json
+            locations/ahun/generated/ahun_osm_comparison.json
+            locations/ahun/generated/ahun_osm_comparison.png
           if-no-files-found: error
           retention-days: 14
