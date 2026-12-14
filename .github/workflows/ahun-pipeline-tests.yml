@@ -29,7 +29,7 @@ jobs:
           python-version: "3.12"
 
       - name: Compile pipeline scripts
-        run: python -m py_compile tools/ahun/build_ahun.py tools/ahun/build_ahun_from_gpx.py tools/ahun/validate_ahun.py tools/ahun/geojson_to_blender.py tools/ahun/build_ahun_terrain.py
+        run: python -m py_compile tools/ahun/build_ahun.py tools/ahun/build_ahun_from_gpx.py tools/ahun/validate_ahun.py tools/ahun/geojson_to_blender.py tools/ahun/build_ahun_terrain.py tools/ahun/build_ahun_mesh.py
 
       - name: Run offline graph-builder tests
         run: python -m unittest discover -s tools/ahun -p "test_*.py" -v
@@ -43,11 +43,11 @@ jobs:
       - name: Install terrain and mesh build dependencies
         run: python -m pip install -r tools/ahun/requirements-terrain.txt
 
-      - name: Build 3D road ribbon and previews
-        run: python tools/ahun/build_ahun_mesh.py
-
       - name: Build GEDTM30 terrain blockout
         run: python tools/ahun/build_ahun_terrain.py
+
+      - name: Build terrain-aligned 3D road ribbon and previews
+        run: python tools/ahun/build_ahun_mesh.py
 
       - name: Upload route, GLB mesh and previews
         uses: actions/upload-artifact@v4
