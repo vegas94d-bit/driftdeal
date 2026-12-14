@@ -40,11 +40,18 @@ Run the offline tests with:
 
 The checks cover OSM graph directionality, endpoint snapping, Overpass failover, and GPX parsing/elevation. Passing automated checks does not replace visual comparison against current map imagery.
 
-After reviewing the candidate route, install Blender and run:
+The automated pipeline also creates an engine-neutral GLB road slab and visual previews:
+
+    python -m pip install -r tools/ahun/requirements-geometry.txt
+    python tools/ahun/build_ahun_mesh.py
+
+Outputs include `generated/ahun_road_blockout.glb`, a full route plan, a 1.3 km width-detail view, an elevation profile, and a mesh validation report. The GLB is importable into Blender and can be used as an engine-neutral geometry handoff.
+
+For a native Blender file and FBX export, install Blender and run:
 
     blender --background --python tools/ahun/geojson_to_blender.py
 
-This creates `generated/ahun_road_blockout.blend` and `generated/ahun_road_blockout.fbx`. The initial road width (6.5 m) is an explicit blockout assumption, not a surveyed measurement. If the GPX includes elevation, the road ribbon follows its relative elevation profile; otherwise it remains flat. Banking, terrain, shoulders, barriers, and collision geometry remain separate downstream tasks.
+The initial road width (6.5 m) and thickness (0.16 m) are explicit blockout assumptions, not surveyed measurements. The mesh follows the GPX elevation profile. Banking, terrain, shoulders, barriers, markings, and collision geometry remain separate downstream tasks.
 
 ## Outputs
 
@@ -52,6 +59,13 @@ The builders write:
 - `generated/route.geojson`
 - `generated/build_report.json`
 - `generated/network.geojson` (OSM builder only)
+
+The mesh stage writes:
+- `generated/ahun_road_blockout.glb`
+- `generated/ahun_route_plan.png`
+- `generated/ahun_road_width_detail.png`
+- `generated/ahun_elevation_profile.png`
+- `generated/mesh_report.json`
 
 The Blender stage writes:
 - `generated/ahun_road_blockout.blend`
