@@ -5,8 +5,9 @@ This folder contains the source pipeline for the first complete location package
 ## Scope
 - Road route from the Sputnik access area to the Big Akhun summit.
 - OSM road-network extraction and shortest-path reconstruction.
-- Metric GeoJSON export with route centerline and road-network context.
+- WGS84 GeoJSON export with route centerline and road-network context.
 - A neutral level manifest for later engine import.
+- A Blender road-ribbon blockout generated from the reviewed centerline.
 
 ## Current status
 The route endpoints are reference anchors, not surveyed game coordinates:
@@ -15,16 +16,39 @@ The route endpoints are reference anchors, not surveyed game coordinates:
 
 The generator downloads current OpenStreetMap road ways in the corridor, reconstructs a connected graph, and finds a candidate route. It writes a report with length and node count. Review the resulting GeoJSON against OSM before treating it as production geometry.
 
-No fictional road segments are added. The script fails if the graph cannot connect the anchors.
+No fictional road segments are added. The script fails if the graph cannot connect the anchors. No generated route or Blender mesh is committed yet.
 
-## Build
-Requires Python 3.10+ and internet access.
+## Build pipeline
+
+Requires Python 3.10+ and internet access for the OSM extraction step.
+
+From the repository root:
 
     python tools/ahun/build_ahun.py
+    python tools/ahun/validate_ahun.py
 
-Outputs in generated/: network.geojson, route.geojson, build_report.json.
+The validation step checks WGS84 coordinates, source bounds, duplicate vertices, suspicious gaps, route length, anchor snap distances, and consistency with the build report. Passing these checks does not replace visual comparison against OpenStreetMap.
 
-The script uses OpenStreetMap data. Preserve attribution and comply with ODbL when redistributing derived data.
+After reviewing the candidate route, install Blender and run:
 
-## Coordinate conventions
+    blender --background --python tools/ahun/geojson_to_blender.py
+
+This creates `generated/ahun_road_blockout.blend` and `generated/ahun_road_blockout.fbx`. The initial road width (6.5 m) is an explicit blockout assumption, not a surveyed measurement. The mesh is flat: elevation, banking, terrain, shoulders, barriers, and collision geometry remain separate downstream tasks.
+
+## Outputs
+
+The OSM builder writes:
+- `generated/network.geojson`
+- `generated/route.geojson`
+- `generated/build_report.json`
+
+The Blender stage writes:
+- `generated/ahun_road_blockout.blend`
+- `generated/ahun_road_blockout.fbx`
+
+Generated outputs are intentionally not committed until the source route has been reviewed.
+
+## Coordinate conventions and licensing
 Source GeoJSON uses WGS84 longitude/latitude. The report includes a metric length estimate. Engine-specific meshes, shoulders, terrain, barriers, and collision geometry are downstream products and must not be baked into source centerline data.
+
+The scripts use OpenStreetMap data. Preserve attribution and comply with ODbL when redistributing derived data.
