@@ -24,13 +24,13 @@ ASSET_SPECS = {
     },
     "mountain_conifer_small": {
         "evidence_class": "art_assumption",
-        "height_m": 5.4,
+        "height_m": 5.7,
         "canopy": "compact layered evergreen",
         "use": "midground forest variation",
     },
     "broadleaf_tree": {
         "evidence_class": "art_assumption",
-        "height_m": 7.0,
+        "height_m": 6.1,
         "canopy": "irregular clustered crown",
         "use": "mixed forest variation",
     },
