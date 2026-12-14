@@ -34,7 +34,7 @@ def load_centerline(path):
         raise RuntimeError("Centerline needs at least two coordinates")
     has_elevation = all(len(c) >= 3 for c in coords)
     return [
-        (float(c[0]), float(c[1]), float(c[2]) if has_elevation else 0.0)
+        (float(c[0]), float(c[1]), float(c[2]) if has_elevation else None)
         for c in coords
     ]
 
@@ -43,7 +43,7 @@ def project_local(coords):
     # Local equirectangular projection is sufficient for this compact road section.
     lon0 = sum(p[0] for p in coords) / len(coords)
     lat0 = sum(p[1] for p in coords) / len(coords)
-    elevation_values = [p[2] for p in coords if len(p) >= 3]
+    elevation_values = [p[2] for p in coords if p[2] is not None]
     elevation_origin = elevation_values[0] if elevation_values else 0.0
     has_elevation = len(elevation_values) == len(coords)
     radius = 6378137.0
