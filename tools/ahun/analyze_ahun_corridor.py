@@ -238,7 +238,7 @@ def main() -> None:
     report["candidate_zones"] = len(zones)
     report["zone_grouping"] = {"max_route_gap_m": 100.0, "minimum_samples_per_zone": 4}
     report["outputs"].append(ZONES.name)
-    REPORT.write_text(json.dumps(report, indent=2), encoding="utf-8")\n
+    REPORT.write_text(json.dumps(report, indent=2), encoding="utf-8")
     with rasterio.open(RASTER) as ds:
         dem = ds.read(1)
         fig, ax = plt.subplots(figsize=(12, 8), dpi=160)
