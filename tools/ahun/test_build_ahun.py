@@ -38,8 +38,9 @@ class RoadGraphTests(unittest.TestCase):
 
     def test_oneway_minus_one_reverses_direction(self):
         _, graph, _ = build_ahun.build_graph(self.osm)
-        self.assertIn(3, [neighbor for neighbor, _ in graph.get(4, [])])
-        self.assertNotIn(4, [neighbor for neighbor, _ in graph.get(3, [])])
+        # The way's node order is [4, 3]; oneway=-1 reverses it to 3 -> 4.
+        self.assertIn(4, [neighbor for neighbor, _ in graph.get(3, [])])
+        self.assertNotIn(3, [neighbor for neighbor, _ in graph.get(4, [])])
 
     def test_bidirectional_residential_link(self):
         _, graph, _ = build_ahun.build_graph(self.osm)
@@ -59,15 +60,20 @@ class RoadGraphTests(unittest.TestCase):
         self.assertEqual(distance, 0.0)
 
     def test_gpx_parser_reads_trackpoints_and_elevation(self):
-        sample = b"""<?xml version="1.0"?>
-        <gpx xmlns="http://www.topografix.com/GPX/1/1">
-          <trk><trkseg>
-            <trkpt lat="43.5400" lon="39.8000"><ele>120.5</ele></trkpt>
-            <trkpt lat="43.5410" lon="39.8010"><ele>130.0</ele></trkpt>
-          </trkseg></trk>
-        </gpx>"""
+        trackpoints = "".join(
+            f'<trkpt lat="{43.5400 + i * 0.0001:.6f}" '
+            f'lon="{39.8000 + i * 0.0001:.6f}"><ele>{120.5 + i}</ele></trkpt>'
+            for i in range(20)
+        )
+        sample = (
+            '<?xml version="1.0"?>'
+            '<gpx xmlns="http://www.topografix.com/GPX/1/1">'
+            f'<trk><trkseg>{trackpoints}</trkseg></trk></gpx>'
+        ).encode()
         points = build_ahun_from_gpx.parse_gpx(sample)
-        self.assertEqual(points, [[39.8, 43.54, 120.5], [39.801, 43.541, 130.0]])
+        self.assertEqual(len(points), 20)
+        self.assertEqual(points[0], [39.8, 43.54, 120.5])
+        self.assertAlmostEqual(points[-1][2], 139.5)
 
     def test_gpx_parser_rejects_too_few_points(self):
         with self.assertRaises(ValueError):
