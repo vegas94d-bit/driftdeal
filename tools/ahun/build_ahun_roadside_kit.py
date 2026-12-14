@@ -146,8 +146,14 @@ def main() -> None:
         mesh = scene.geometry[geometry_name].copy()
         mesh.apply_transform(transform)
         faces = mesh.vertices[mesh.faces]
+        rgba = mesh.visual.face_colors
+        # Trimesh may expose a single RGBA row or a per-face color array.
+        # Normalize the shape explicitly before handing it to Matplotlib.
+        import numpy as np
+        rgba = np.asarray(rgba, dtype=float).reshape((-1, 4))[0] / 255.0
+        face_color = tuple(rgba.tolist())
         ax.add_collection3d(Poly3DCollection(
-            faces, facecolors=[tuple(float(channel) for channel in mesh.visual.face_colors[0] / 255.0)],
+            faces, facecolors=face_color,
             edgecolors=(0.16, 0.16, 0.16, 0.35), linewidths=0.25
         ))
     ax.set_xlim(-2.5, 23.5)
