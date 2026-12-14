@@ -1,1 +1,5 @@
-numpy>=1.26,<3\nrasterio>=1.3,<2\npyproj>=3.6,<4\ntrimesh>=4.0,<5\nmatplotlib>=3.8,<4\n
+numpy>=1.26,<3
+rasterio>=1.3,<2
+pyproj>=3.6,<4
+trimesh>=4.0,<5
+matplotlib>=3.8,<4
