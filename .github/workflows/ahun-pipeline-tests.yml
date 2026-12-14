@@ -29,7 +29,7 @@ jobs:
           python-version: "3.12"
 
       - name: Compile pipeline scripts
-        run: python -m py_compile tools/ahun/build_ahun.py tools/ahun/build_ahun_from_gpx.py tools/ahun/validate_ahun.py tools/ahun/geojson_to_blender.py tools/ahun/build_ahun_terrain.py tools/ahun/build_ahun_mesh.py tools/ahun/compare_ahun_osm.py tools/ahun/analyze_ahun_corridor.py
+        run: python -m py_compile tools/ahun/build_ahun.py tools/ahun/build_ahun_from_gpx.py tools/ahun/validate_ahun.py tools/ahun/geojson_to_blender.py tools/ahun/build_ahun_terrain.py tools/ahun/build_ahun_mesh.py tools/ahun/compare_ahun_osm.py tools/ahun/analyze_ahun_corridor.py tools/ahun/build_ahun_roadside_kit.py
 
       - name: Run offline graph-builder tests
         run: python -m unittest discover -s tools/ahun -p "test_*.py" -v
@@ -52,6 +52,9 @@ jobs:
 
       - name: Analyze broad terrain constraints beside the candidate route
         run: python tools/ahun/analyze_ahun_corridor.py
+
+      - name: Build unplaced roadside art kit blockout
+        run: python tools/ahun/build_ahun_roadside_kit.py
 
       - name: Build terrain-aligned 3D road ribbon and previews
         run: python tools/ahun/build_ahun_mesh.py
@@ -76,6 +79,8 @@ jobs:
             locations/ahun/generated/ahun_corridor_analysis.json
             locations/ahun/generated/ahun_terrain_candidates.geojson
             locations/ahun/generated/ahun_terrain_candidate_zones.geojson
+            locations/ahun/generated/ahun_roadside_kit_blockout.glb
+            locations/ahun/generated/ahun_roadside_kit_report.json
             locations/ahun/generated/ahun_terrain_candidates.png
             locations/ahun/generated/ahun_osm_comparison.json
             locations/ahun/generated/ahun_osm_comparison.png
