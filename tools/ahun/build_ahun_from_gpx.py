@@ -10,6 +10,7 @@ import json
 import math
 import urllib.request
 import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -104,9 +105,7 @@ def main() -> None:
         "source": "quaeldich.de GPX download",
         "source_page": SOURCE_PAGE,
         "source_gpx": GPX_URL,
-        "retrieved_utc": __import__("datetime").datetime.now(
-            __import__("datetime").timezone.utc
-        ).isoformat(),
+        "retrieved_utc": datetime.now(timezone.utc).isoformat(),
         "start_anchor_lat_lon": START,
         "finish_anchor_lat_lon": FINISH,
         "start_snap_distance_m": round(start_snap, 1),
