@@ -151,8 +151,8 @@ def main() -> None:
                 col, row = (~transform) * (float(point[0]), float(point[1]))
                 ci = int(np.clip(round(col - 0.5), 0, w - 1))
                 ri = int(np.clip(round(row - 0.5), 0, h - 1))
-                route_z.append(float(z[ri, ci]) + 2.0)
-            ax3.plot(route_x, route_y, route_z, color="#24282d", linewidth=2.0)
+                route_z.append(float(z[ri, ci]) + 18.0)  # lifted for visibility in this review render only
+            ax3.plot(route_x, route_y, route_z, color="#d7191c", linewidth=4.0, label="Candidate GPX (display offset +18 m)")\n            ax3.legend(loc="upper left")
     ax3.set_title("BIG AKHUN — 3D TERRAIN BLOCKOUT + CANDIDATE ROAD")
     ax3.set_xlabel("Local east-west (m)")
     ax3.set_ylabel("Local north-south (m)")
