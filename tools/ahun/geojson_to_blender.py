@@ -32,19 +32,27 @@ def load_centerline(path):
     coords = feature["geometry"]["coordinates"]
     if len(coords) < 2:
         raise RuntimeError("Centerline needs at least two coordinates")
-    return [(float(c[0]), float(c[1])) for c in coords]
+    has_elevation = all(len(c) >= 3 for c in coords)
+    return [
+        (float(c[0]), float(c[1]), float(c[2]) if has_elevation else 0.0)
+        for c in coords
+    ]
 
 
 def project_local(coords):
     # Local equirectangular projection is sufficient for this compact road section.
     lon0 = sum(p[0] for p in coords) / len(coords)
     lat0 = sum(p[1] for p in coords) / len(coords)
+    elevation_values = [p[2] for p in coords if len(p) >= 3]
+    elevation_origin = elevation_values[0] if elevation_values else 0.0
+    has_elevation = len(elevation_values) == len(coords)
     radius = 6378137.0
     cos_lat = math.cos(math.radians(lat0))
     return [
         (radius * math.radians(lon - lon0) * cos_lat,
-         radius * math.radians(lat - lat0))
-        for lon, lat in coords
+         radius * math.radians(lat - lat0),
+         (elevation - elevation_origin) if has_elevation else 0.0)
+        for lon, lat, elevation in coords
     ]
 
 
@@ -58,7 +66,7 @@ def normalized(x, y):
 def build_road(points):
     half = ROAD_WIDTH_M * 0.5
     left, right = [], []
-    for i, (x, y) in enumerate(points):
+    for i, (x, y, z) in enumerate(points):
         if i == 0:
             dx, dy = points[1][0] - x, points[1][1] - y
         elif i == len(points) - 1:
@@ -70,8 +78,8 @@ def build_road(points):
         tx, ty = normalized(dx, dy)
         # Perpendicular in XY plane.
         nx, ny = -ty, tx
-        left.append((x + nx * half, y + ny * half, 0.0))
-        right.append((x - nx * half, y - ny * half, 0.0))
+        left.append((x + nx * half, y + ny * half, z))
+        right.append((x - nx * half, y - ny * half, z))
 
     verts = left + right
     count = len(points)
@@ -116,7 +124,11 @@ def main():
     road["source"] = "OpenStreetMap candidate centerline"
     road["status"] = "blockout_only"
     road["authored_width_m"] = ROAD_WIDTH_M
-    road["elevation_source"] = "not supplied; flat blockout"
+    road["elevation_source"] = (
+        "GPX trackpoint elevation relative to route start"
+        if any(abs(p[2]) > 0.001 for p in points)
+        else "not supplied; flat blockout"
+    )
 
     bpy.context.view_layer.objects.active = road
     road.select_set(True)
