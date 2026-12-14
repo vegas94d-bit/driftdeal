@@ -14,31 +14,32 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "locations/ahun/generated"
 GLB = OUT / "ahun_roadside_kit_blockout.glb"
 REPORT = OUT / "ahun_roadside_kit_report.json"
+PREVIEW = OUT / "ahun_roadside_kit_preview.png"
 
 ASSET_SPECS = {
     "guardrail_proxy_4m": {
         "evidence_class": "art_assumption",
         "description": "Simplified galvanized roadside rail proxy; not a standards-accurate W-beam.",
-        "dimensions_m": [4.0, 0.16, 0.78],
-        "components": ["two posts", "upper rail proxy", "lower rail proxy"],
+        "dimensions_m": [4.0, 0.20, 0.78],
+        "components": ["three posts", "stepped corrugated rail proxy", "reflector tabs"],
     },
     "concrete_retaining_wall_4m": {
         "evidence_class": "art_assumption",
         "description": "Plain concrete retaining-wall blockout module; no real placement implied.",
-        "dimensions_m": [4.0, 0.45, 1.2],
-        "components": ["wall panel", "base footing"],
+        "dimensions_m": [4.3, 0.55, 1.23],
+        "components": ["wall panel", "base footing", "panel joints", "top coping"],
     },
     "dry_stone_wall_4m": {
         "evidence_class": "art_assumption",
-        "description": "Low dry-stone wall visual proxy built from regular block courses.",
+        "description": "Low dry-stone wall visual proxy built from staggered block courses.",
         "dimensions_m": [4.0, 0.55, 0.8],
-        "components": ["stone block courses"],
+        "components": ["staggered irregular stone block courses"],
     },
     "drainage_channel_4m": {
         "evidence_class": "art_assumption",
         "description": "Open U-channel drainage proxy; not mapped or measured at Ahun.",
         "dimensions_m": [4.0, 0.55, 0.32],
-        "components": ["channel base", "left side", "right side"],
+        "components": ["channel base", "left side", "right side", "inner bed"],
     },
 }
 
@@ -73,42 +74,53 @@ def main() -> None:
         mesh.visual.face_colors = color
         scene.add_geometry(mesh, node_name=name, geom_name=name)
 
-    # Asset display stands are separated along X; each prototype is a discrete
-    # named mesh group. Coordinates are for the kit preview only.
+    # Asset display stands are separated along X; coordinates are preview-only.
     x0 = 0.0
-    # 1) Simplified guardrail proxy.
-    for index, x in enumerate((x0 - 1.0, x0 + 1.0)):
-        add_box(f"guardrail_post_{index+1}", [0.12, 0.12, 0.72],
+    # 1) Guardrail silhouette proxy: stepped strips suggest corrugation but do
+    # not reproduce a standards-accurate W-beam section.
+    for index, x in enumerate((x0 - 1.6, x0, x0 + 1.6)):
+        add_box(f"guardrail_post_{index+1}", [0.12, 0.14, 0.72],
                 [x, 0.0, 0.36], palette["steel"])
-    add_box("guardrail_upper_beam_proxy", [4.0, 0.16, 0.16],
-            [x0, 0.0, 0.66], palette["steel"])
-    add_box("guardrail_lower_beam_proxy", [4.0, 0.12, 0.10],
-            [x0, 0.0, 0.43], palette["steel"])
+    for index, (z, y, depth) in enumerate((
+        (0.57, -0.055, 0.10), (0.63, 0.0, 0.16), (0.69, 0.055, 0.10)
+    )):
+        add_box(f"guardrail_corrugation_strip_{index+1}", [4.0, depth, 0.055],
+                [x0, y, z], palette["steel"])
+    for index, x in enumerate((x0 - 1.6, x0, x0 + 1.6)):
+        add_box(f"guardrail_reflector_tab_{index+1}", [0.10, 0.025, 0.10],
+                [x, -0.095, 0.71], [190, 178, 130, 255])
 
-    # 2) Concrete wall and footing.
+    # 2) Concrete wall, footing, panel joints and cap.
     x0 = 7.0
     add_box("concrete_wall_panel", [4.0, 0.34, 1.0],
             [x0, 0.0, 0.65], palette["concrete"])
     add_box("concrete_wall_footing", [4.3, 0.55, 0.30],
             [x0, 0.0, 0.15], palette["concrete"])
+    for index, x in enumerate((x0 - 1.0, x0, x0 + 1.0)):
+        add_box(f"concrete_wall_joint_{index+1}", [0.025, 0.012, 0.92],
+                [x, -0.177, 0.66], [76, 78, 75, 255])
+    add_box("concrete_wall_coping", [4.15, 0.42, 0.08],
+            [x0, 0.0, 1.19], [132, 130, 121, 255])
 
-    # 3) Dry-stone proxy, deliberately regular block courses.
+    # 3) Staggered stone courses with varied block widths.
     x0 = 14.0
     for course in range(4):
         z = 0.10 + course * 0.19
-        offset = 0.0 if course % 2 == 0 else 0.5
-        for block in range(4):
-            x = x0 - 1.5 + block + offset
-            if x > x0 + 2.0:
-                continue
-            width = min(1.0, x0 + 2.0 - x)
+        pattern = ([0.0, 0.85, 1.75, 2.65, 3.55] if course % 2 == 0
+                   else [-0.35, 0.55, 1.45, 2.35, 3.25])
+        widths = [0.78, 0.92, 0.82, 0.88, 0.75]
+        for block, (offset, width) in enumerate(zip(pattern, widths)):
+            x = x0 - 2.0 + offset
+            if x + width > x0 + 2.0:
+                width = x0 + 2.0 - x
             if width <= 0:
                 continue
+            height = 0.15 if (course + block) % 3 == 0 else 0.18
             add_box(f"stone_course_{course+1}_block_{block+1}",
-                    [width, 0.52, 0.18], [x + width / 2, 0.0, z],
+                    [width, 0.52, height], [x + width / 2, 0.0, z],
                     palette["stone"])
 
-    # 4) Open drainage channel.
+    # 4) Open U-channel with an inset darker bed.
     x0 = 21.0
     add_box("drainage_channel_base", [4.0, 0.55, 0.10],
             [x0, 0.0, 0.05], palette["drainage"])
@@ -116,13 +128,48 @@ def main() -> None:
             [x0, -0.225, 0.16], palette["drainage"])
     add_box("drainage_channel_right", [4.0, 0.10, 0.32],
             [x0, 0.225, 0.16], palette["drainage"])
+    add_box("drainage_channel_inner_bed", [3.85, 0.28, 0.015],
+            [x0, 0.0, 0.108], [62, 70, 72, 255])
 
     scene.export(GLB)
+
+    # Render the same exported geometry for quick visual review.
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+
+    fig = plt.figure(figsize=(13, 8))
+    ax = fig.add_subplot(111, projection="3d")
+    for node_name in scene.graph.nodes_geometry:
+        transform, geometry_name = scene.graph[node_name]
+        mesh = scene.geometry[geometry_name].copy()
+        mesh.apply_transform(transform)
+        faces = mesh.vertices[mesh.faces]
+        ax.add_collection3d(Poly3DCollection(
+            faces, facecolors=mesh.visual.face_colors[0] / 255.0,
+            edgecolors=(0.16, 0.16, 0.16, 0.35), linewidths=0.25
+        ))
+    ax.set_xlim(-2.5, 23.5)
+    ax.set_ylim(-1.5, 1.5)
+    ax.set_zlim(0, 1.7)
+    ax.set_box_aspect((26, 3, 2))
+    ax.view_init(elev=24, azim=-58)
+    ax.set_xlabel("Kit display axis (m)")
+    ax.set_ylabel("Depth (m)")
+    ax.set_zlabel("Height (m)")
+    ax.set_title("AHUN ROADSIDE KIT / ART ASSUMPTIONS ONLY / NOT PLACED")
+    fig.tight_layout()
+    fig.savefig(PREVIEW, dpi=160)
+    plt.close(fig)
+
     report = {
         "status": "unplaced modular art blockout",
         "evidence_class": "art_assumption",
         "glb": GLB.name,
         "glb_bytes": GLB.stat().st_size,
+        "preview": PREVIEW.name,
+        "preview_bytes": PREVIEW.stat().st_size,
         "coordinate_units": "meters",
         "assets": ASSET_SPECS,
         "placement": "none; display positions only",
