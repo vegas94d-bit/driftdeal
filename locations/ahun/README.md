@@ -14,7 +14,7 @@ The route endpoints are reference anchors, not surveyed game coordinates:
 - Start: 43.540444, 39.804925 (Sputnik access area)
 - Finish: 43.550395, 39.843507 (summit area)
 
-The generator downloads current OpenStreetMap road ways in the corridor, reconstructs a connected graph, and finds a candidate route. It writes a report with length and node count. Review the resulting GeoJSON against OSM before treating it as production geometry.
+The generator downloads current OpenStreetMap road ways in the corridor, reconstructs a directed graph (including OSM one-way and reverse-one-way tags), and finds a candidate route. It snaps only to usable road-graph nodes and stops if either anchor is more than 400 m from the network. The report records both snap distances. Review the resulting GeoJSON against OSM before treating it as production geometry.
 
 No fictional road segments are added. The script fails if the graph cannot connect the anchors. No generated route or Blender mesh is committed yet.
 
@@ -27,7 +27,7 @@ From the repository root:
     python tools/ahun/build_ahun.py
     python tools/ahun/validate_ahun.py
 
-The validation step checks WGS84 coordinates, source bounds, duplicate vertices, suspicious gaps, route length, anchor snap distances, and consistency with the build report. Passing these checks does not replace visual comparison against OpenStreetMap.
+The validation step checks WGS84 coordinates, source bounds, duplicate vertices, suspicious gaps, route length, anchor snap distances, and consistency with the build report. Run the offline graph-builder unit tests with `python -m unittest discover -s tools/ahun -p 'test_*.py'`. Passing these checks does not replace visual comparison against OpenStreetMap.
 
 After reviewing the candidate route, install Blender and run:
 
