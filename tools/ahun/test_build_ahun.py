@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 import urllib.error
 
 import build_ahun
+import build_ahun_from_gpx
 
 
 class RoadGraphTests(unittest.TestCase):
@@ -56,6 +57,23 @@ class RoadGraphTests(unittest.TestCase):
         node_id, distance = build_ahun.nearest(nodes, graph, nodes[1])
         self.assertEqual(node_id, 1)
         self.assertEqual(distance, 0.0)
+
+    def test_gpx_parser_reads_trackpoints_and_elevation(self):
+        sample = b"""<?xml version="1.0"?>
+        <gpx xmlns="http://www.topografix.com/GPX/1/1">
+          <trk><trkseg>
+            <trkpt lat="43.5400" lon="39.8000"><ele>120.5</ele></trkpt>
+            <trkpt lat="43.5410" lon="39.8010"><ele>130.0</ele></trkpt>
+          </trkseg></trk>
+        </gpx>"""
+        points = build_ahun_from_gpx.parse_gpx(sample)
+        self.assertEqual(points, [[39.8, 43.54, 120.5], [39.801, 43.541, 130.0]])
+
+    def test_gpx_parser_rejects_too_few_points(self):
+        with self.assertRaises(ValueError):
+            build_ahun_from_gpx.parse_gpx(
+                b'<gpx><trk><trkseg><trkpt lat="1" lon="2"/></trkseg></trk></gpx>'
+            )
 
     @patch("build_ahun.urllib.request.urlopen")
     def test_overpass_falls_back_to_second_endpoint(self, urlopen):
