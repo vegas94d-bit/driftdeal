@@ -40,6 +40,12 @@ Run the offline tests with:
 
 The checks cover OSM graph directionality, endpoint snapping, Overpass failover, and GPX parsing/elevation. Passing automated checks does not replace visual comparison against current map imagery.
 
+The terrain stage also runs a broad corridor screening pass:
+
+    python tools/ahun/analyze_ahun_corridor.py
+
+It samples the GEDTM30 surface on both sides of the candidate route at 30, 60, and 90 m offsets and exports `generated/ahun_terrain_candidates.geojson`, `generated/ahun_corridor_analysis.json`, and a review PNG. These are low-confidence `terrain_candidate` points only. They are not cliff, retaining-wall, guardrail, drainage, or road-edge detections; do not use them as real-world placements without imagery review. The source DTM is approximately 30 m and cannot resolve roadside details.
+
 The automated pipeline also creates an engine-neutral GLB road slab and visual previews:
 
     python -m pip install -r tools/ahun/requirements-geometry.txt
