@@ -13,6 +13,12 @@ class RoadsideKitTests(unittest.TestCase):
         for spec in build_ahun_roadside_kit.ASSET_SPECS.values():
             self.assertEqual(spec["evidence_class"], "art_assumption")
 
+    def test_kit_contains_four_distinct_module_families(self):
+        self.assertEqual(len(build_ahun_roadside_kit.ASSET_SPECS), 4)
+        self.assertIn("reflector tabs", build_ahun_roadside_kit.ASSET_SPECS["guardrail_proxy_4m"]["components"])
+        self.assertIn("panel joints", build_ahun_roadside_kit.ASSET_SPECS["concrete_retaining_wall_4m"]["components"])
+        self.assertIn("inner bed", build_ahun_roadside_kit.ASSET_SPECS["drainage_channel_4m"]["components"])
+
     def test_invalid_dimensions_are_rejected(self):
         invalid = {
             "bad_asset": {
