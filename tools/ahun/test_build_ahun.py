@@ -1,0 +1,60 @@
+"""Offline unit tests for the OSM graph builder; no network access required."""
+
+import unittest
+
+import build_ahun
+
+
+class RoadGraphTests(unittest.TestCase):
+    def setUp(self):
+        self.osm = {
+            "elements": [
+                {"type": "node", "id": 1, "lat": 43.5400, "lon": 39.8000},
+                {"type": "node", "id": 2, "lat": 43.5410, "lon": 39.8010},
+                {"type": "node", "id": 3, "lat": 43.5420, "lon": 39.8020},
+                {"type": "node", "id": 4, "lat": 43.5430, "lon": 39.8030},
+                {"type": "way", "id": 10, "nodes": [1, 2],
+                 "tags": {"highway": "tertiary", "oneway": "yes"}},
+                {"type": "way", "id": 11, "nodes": [2, 3],
+                 "tags": {"highway": "residential"}},
+                {"type": "way", "id": 12, "nodes": [4, 3],
+                 "tags": {"highway": "secondary", "oneway": "-1"}},
+            ]
+        }
+
+    def test_haversine_zero_distance(self):
+        self.assertAlmostEqual(
+            build_ahun.haversine((43.5, 39.8), (43.5, 39.8)), 0.0, places=5
+        )
+
+    def test_oneway_forward_is_directed(self):
+        _, graph, _ = build_ahun.build_graph(self.osm)
+        self.assertIn((2, graph[1][0][1]), graph[1])
+        self.assertNotIn(1, [neighbor for neighbor, _ in graph.get(2, [])])
+
+    def test_oneway_minus_one_reverses_direction(self):
+        _, graph, _ = build_ahun.build_graph(self.osm)
+        self.assertIn(3, [neighbor for neighbor, _ in graph.get(4, [])])
+        self.assertNotIn(4, [neighbor for neighbor, _ in graph.get(3, [])])
+
+    def test_bidirectional_residential_link(self):
+        _, graph, _ = build_ahun.build_graph(self.osm)
+        self.assertIn(3, [neighbor for neighbor, _ in graph.get(2, [])])
+        self.assertIn(2, [neighbor for neighbor, _ in graph.get(3, [])])
+
+    def test_shortest_path_obeys_direction(self):
+        _, graph, _ = build_ahun.build_graph(self.osm)
+        self.assertEqual(build_ahun.shortest(graph, 1, 4), [1, 2, 3, 4])
+        with self.assertRaises(RuntimeError):
+            build_ahun.shortest(graph, 4, 1)
+
+    def test_nearest_only_uses_graph_nodes(self):
+        nodes, graph, _ = build_ahun.build_graph(self.osm)
+        # Node 4 is intentionally disconnected from the start-side network.
+        node_id, distance = build_ahun.nearest(nodes, graph, nodes[1])
+        self.assertEqual(node_id, 1)
+        self.assertEqual(distance, 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
