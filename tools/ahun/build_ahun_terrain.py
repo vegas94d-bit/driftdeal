@@ -133,7 +133,7 @@ def main() -> None:
         (xx - x0)[::stride, ::stride],
         (yy - y0)[::stride, ::stride],
         z[::stride, ::stride],
-        cmap="terrain", linewidth=0, antialiased=True, alpha=0.96,
+        cmap="terrain", linewidth=0, antialiased=True, alpha=0.52,
     )
     if route_path.exists():
         route_data = json.loads(route_path.read_text(encoding="utf-8"))
@@ -151,14 +151,15 @@ def main() -> None:
                 col, row = (~transform) * (float(point[0]), float(point[1]))
                 ci = int(np.clip(round(col - 0.5), 0, w - 1))
                 ri = int(np.clip(round(row - 0.5), 0, h - 1))
-                route_z.append(float(z[ri, ci]) + 60.0)  # lifted for visibility in this review render only
-            ax3.plot(route_x, route_y, route_z, color="#d7191c", linewidth=5.0, label="Candidate GPX (display offset +60 m)")
+                route_z.append(float(z[ri, ci]) + 8.0)  # small display lift; not a geometry change
+            ax3.plot(route_x, route_y, route_z, color="#d7191c", linewidth=3.2, label="Candidate GPX (display offset +8 m)", zorder=20)
+            ax3.scatter(route_x[::3], route_y[::3], np.asarray(route_z)[::3], color="#d7191c", s=5, depthshade=False, zorder=21)
             ax3.legend(loc="upper left")
     ax3.set_title("BIG AKHUN — 3D TERRAIN BLOCKOUT + CANDIDATE ROAD")
     ax3.set_xlabel("Local east-west (m)")
     ax3.set_ylabel("Local north-south (m)")
     ax3.set_zlabel("Elevation (m)")
-    ax3.view_init(elev=34, azim=-58)
+    ax3.view_init(elev=48, azim=-58)
     ax3.set_box_aspect((float(np.ptp(xx)), float(np.ptp(yy)), max(float(np.ptp(z)), 1.0)))
     fig.tight_layout()
     fig.savefig(OUT / "ahun_terrain_3d_preview.png", bbox_inches="tight")
@@ -186,6 +187,7 @@ def main() -> None:
             "GEDTM30 is a filtered global DTM at approximately 30 m source spacing.",
             "This is a broad terrain blockout, not a detailed or surveyed road corridor.",
             "The candidate GPX road is exported separately and draped to this surface in the same local UTM frame.",
+            "The 3D review preview uses a semi-transparent terrain surface and a small display-only route lift; neither changes exported geometry.",
             "The candidate GPX route still requires visual verification against current road maps and aerial imagery.",
             "No vegetation, barriers, shoulders, or buildings are included.",
         ],
