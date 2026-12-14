@@ -40,6 +40,12 @@ jobs:
       - name: Validate candidate route
         run: python tools/ahun/validate_ahun.py
 
+      - name: Install DEM discovery dependencies
+        run: python -m pip install -r tools/ahun/requirements-dem.txt
+
+      - name: Discover Copernicus GLO-30 tile for Ahun
+        run: python tools/ahun/discover_dem_tiles.py
+
       - name: Install mesh build dependencies
         run: python -m pip install -r tools/ahun/requirements-geometry.txt
 
