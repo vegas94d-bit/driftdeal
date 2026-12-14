@@ -229,7 +229,16 @@ def main() -> None:
         ],
     }
     zones = group_candidate_runs(features)
-    zone_collection = {\n        "type": "FeatureCollection",\n        "name": "Ahun broad terrain-slope review zones",\n        "features": zones,\n    }\n    ZONES.write_text(json.dumps(zone_collection, ensure_ascii=False, indent=2), encoding="utf-8")\n    report["candidate_zones"] = len(zones)\n    report["zone_grouping"] = {"max_route_gap_m": 100.0, "minimum_samples_per_zone": 4}\n    report["outputs"].append(ZONES.name)\n    REPORT.write_text(json.dumps(report, indent=2), encoding="utf-8")\n
+    zone_collection = {
+        "type": "FeatureCollection",
+        "name": "Ahun broad terrain-slope review zones",
+        "features": zones,
+    }
+    ZONES.write_text(json.dumps(zone_collection, ensure_ascii=False, indent=2), encoding="utf-8")
+    report["candidate_zones"] = len(zones)
+    report["zone_grouping"] = {"max_route_gap_m": 100.0, "minimum_samples_per_zone": 4}
+    report["outputs"].append(ZONES.name)
+    REPORT.write_text(json.dumps(report, indent=2), encoding="utf-8")\n
     with rasterio.open(RASTER) as ds:
         dem = ds.read(1)
         fig, ax = plt.subplots(figsize=(12, 8), dpi=160)
