@@ -25,7 +25,7 @@ The candidate track is approximately 10.2 km. The difference may reflect differe
 1. The route has 454 ordered points and builds as a continuous candidate line. The largest consecutive horizontal point gaps are approximately 70.6 m near the final points; inspect this summit approach against current road imagery before accepting it.
 2. The GPX finish is about 222 m from the selected summit anchor. The start is about 119 m from the selected Sputnik-side anchor. These are proximity checks only.
 3. The plan view contains several tight bends and a broad eastern/summit-side loop. Preserve the source track for now; do not trim or invent connecting roads without visual evidence.
-4. The 3D terrain preview displays the candidate centerline 60 m above sampled terrain for legibility only. This offset is not present in the exported road GLB.
+4. The 3D terrain preview displays the candidate centerline with a +8 m display-only lift for legibility. This offset is not present in the exported road GLB.
 5. GPX elevations and GEDTM30 elevations agree broadly (mean difference +1.18 m; RMSE 4.43 m; maximum absolute difference 14.26 m), but local deviations still require review.
 
 ## OSM comparison automation
