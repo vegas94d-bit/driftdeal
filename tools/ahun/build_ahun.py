@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "locations" / "ahun" / "generated"
-BBOX = (43.535, 39.795, 43.558, 39.850)  # south, west, north, east
+BBOX = (43.535, 39.795, 43.558, 39.860)  # south, west, north, east
 START = (43.540444, 39.804925)  # lat, lon; approximate Sputnik access reference
 FINISH = (43.550395, 39.843507)  # lat, lon; approximate summit road reference
 MAX_ANCHOR_SNAP_M = 400.0
