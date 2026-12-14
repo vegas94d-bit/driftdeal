@@ -147,7 +147,7 @@ def main() -> None:
         mesh.apply_transform(transform)
         faces = mesh.vertices[mesh.faces]
         ax.add_collection3d(Poly3DCollection(
-            faces, facecolors=mesh.visual.face_colors[0] / 255.0,
+            faces, facecolors=[tuple(float(channel) for channel in mesh.visual.face_colors[0] / 255.0)],
             edgecolors=(0.16, 0.16, 0.16, 0.35), linewidths=0.25
         ))
     ax.set_xlim(-2.5, 23.5)
