@@ -51,12 +51,12 @@ These are analysis thresholds for sorting broad terrain, not engineering standar
 
 Do not infer a guardrail from slope alone. Guardrails depend on the actual road edge, drop-off, road authority standards, and current roadside configuration—none of which a 30 m DTM can resolve.
 
-## Roadside asset kit — planned, not placed
+## Roadside asset kit — blockout generated, not placed
 
-- Cut rock / exposed soil modules: only after imagery review.
-- Retaining wall modules: separate types for concrete, stone, and gabion; placement requires evidence or explicit art approval.
-- Guardrail modules: straight, curved, end terminals, posts; no placement inferred from the DTM.
-- Drainage: ditch, culvert mouth, grated channel; only from map/imagery evidence or marked art assumption.
+- Cut rock / exposed soil modules: still planned; only after imagery review.
+- Retaining wall modules: concrete and dry-stone proxies now exist in the unplaced GLB kit; gabion remains planned. Placement requires evidence or explicit art approval.
+- Guardrail modules: a simplified straight silhouette proxy and posts now exist in the unplaced GLB kit; curved runs and end terminals remain planned. The proxy is not a standards-accurate or collision-rated barrier; no placement is inferred from the DTM.
+- Drainage: an open U-channel proxy now exists in the unplaced GLB kit; ditch, culvert mouth, and grated channel variants remain planned. Real placement requires map/imagery evidence or an explicit art assumption.
 - Shoulder and verge: procedural width variation is an art control, not a measured road survey.
 - Vegetation: broad forest coverage can be terrain dressing; individual trees and clearings remain authored art.
 
@@ -75,7 +75,7 @@ Do not infer a guardrail from slope alone. Guardrails depend on the actual road 
 - The road ribbon width (6.5 m) and thickness (0.16 m) are blockout assumptions.
 - The current road mesh is draped to the DTM, not surveyed road-edge geometry.
 - OSM proximity is a screening metric and does not establish exact road identity.
-- No roadside structures, vegetation, buildings, markings, or collision barriers are currently included in the generated GLB.
+- The road/terrain GLBs still contain no roadside placements. A separate unplaced art-kit GLB contains provisional guardrail, concrete wall, dry-stone wall, and drainage proxies.
 
 ## Next implementation target
 
