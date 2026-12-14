@@ -50,7 +50,7 @@ A separate unplaced roadside art kit is built with:
 
     python tools/ahun/build_ahun_roadside_kit.py
 
-It exports `generated/ahun_roadside_kit_blockout.glb` and a report. The kit contains provisional guardrail, concrete wall, dry-stone wall, and drainage-channel proxies. All are tagged `art_assumption`, displayed separately for review, and are not placed along the real route. The guardrail is a silhouette proxy, not an engineering-accurate or collision-rated barrier.
+It exports `generated/ahun_roadside_kit_blockout.glb`, `generated/ahun_roadside_kit_preview.png`, and a report. The review render uses the same geometry as the GLB and labels the kit as unplaced art assumptions. The kit contains provisional guardrail, concrete wall, dry-stone wall, and drainage-channel proxies. All are tagged `art_assumption`, displayed separately for review, and are not placed along the real route. The guardrail is a silhouette proxy, not an engineering-accurate or collision-rated barrier.
 
 The automated pipeline also creates an engine-neutral GLB road slab and visual previews:
 
