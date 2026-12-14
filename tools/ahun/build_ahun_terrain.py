@@ -26,7 +26,7 @@ SOURCE = (
     "filtered.dtm_edtm_m_30m_s_20060101_20151231_go_epsg.4326.3855_v20250619.tif"
 )
 # Buffered area around the candidate Ahun route, WGS84.
-BOUNDS = (39.795, 43.530, 39.875, 43.560)  # west, south, east, north; ~1–1.5 km route buffer
+BOUNDS = (39.802, 43.537, 39.868, 43.553)  # west, south, east, north; ~300–400 m route buffer
 OUT = Path("locations/ahun/generated")
 OUT.mkdir(parents=True, exist_ok=True)
 
