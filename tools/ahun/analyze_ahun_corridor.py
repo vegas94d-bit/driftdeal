@@ -10,13 +10,6 @@ import json
 import math
 from pathlib import Path
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-import numpy as np
-import rasterio
-from pyproj import Transformer
-from scipy.ndimage import map_coordinates
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "locations/ahun/generated"
@@ -48,6 +41,14 @@ def classify_slope(angle_deg: float) -> str:
 
 
 def main() -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import numpy as np
+    import rasterio
+    from pyproj import Transformer
+    from scipy.ndimage import map_coordinates
+
     if not ROUTE.exists() or not RASTER.exists():
         raise FileNotFoundError("Build route.geojson and the Ahun terrain crop first")
 
