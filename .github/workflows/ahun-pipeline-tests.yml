@@ -1,0 +1,44 @@
+name: Ahun geometry pipeline checks
+
+on:
+  push:
+    branches:
+      - feature/ahun-level-package
+    paths:
+      - "tools/ahun/**"
+      - ".github/workflows/ahun-pipeline-tests.yml"
+  pull_request:
+    paths:
+      - "tools/ahun/**"
+      - ".github/workflows/ahun-pipeline-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile pipeline scripts
+        run: python -m py_compile tools/ahun/build_ahun.py tools/ahun/validate_ahun.py tools/ahun/geojson_to_blender.py
+
+      - name: Run offline graph-builder tests
+        run: python -m unittest discover -s tools/ahun -p "test_*.py" -v
+
+      - name: Validate generated route when present
+        shell: bash
+        run: |
+          if [ -f locations/ahun/generated/route.geojson ]; then
+            python tools/ahun/validate_ahun.py
+          else
+            echo "No generated route yet; geometry validation is deferred until OSM extraction succeeds."
+          fi
