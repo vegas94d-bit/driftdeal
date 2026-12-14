@@ -124,6 +124,45 @@ def main() -> None:
     fig.savefig(OUT / "ahun_terrain_preview.png", dpi=160)
     plt.close(fig)
 
+    # 3D review image: terrain surface with the candidate route sampled onto it.
+    from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
+    fig = plt.figure(figsize=(13, 8), dpi=150)
+    ax3 = fig.add_subplot(111, projection="3d")
+    stride = max(1, int(max(z.shape) / 180))
+    ax3.plot_surface(
+        (xx - x0)[::stride, ::stride],
+        (yy - y0)[::stride, ::stride],
+        z[::stride, ::stride],
+        cmap="terrain", linewidth=0, antialiased=True, alpha=0.96,
+    )
+    if route_path.exists():
+        route_data = json.loads(route_path.read_text(encoding="utf-8"))
+        route_feature = next(
+            (feature for feature in route_data["features"] if feature["geometry"]["type"] == "LineString"),
+            None,
+        )
+        if route_feature:
+            route_coords = np.asarray(route_feature["geometry"]["coordinates"], dtype=float)
+            route_east, route_north = transformer.transform(route_coords[:, 0], route_coords[:, 1])
+            route_x = np.asarray(route_east) - x0
+            route_y = np.asarray(route_north) - y0
+            route_z = []
+            for i, point in enumerate(route_coords):
+                col, row = (~transform) * (float(point[0]), float(point[1]))
+                ci = int(np.clip(round(col - 0.5), 0, w - 1))
+                ri = int(np.clip(round(row - 0.5), 0, h - 1))
+                route_z.append(float(z[ri, ci]) + 2.0)
+            ax3.plot(route_x, route_y, route_z, color="#24282d", linewidth=2.0)
+    ax3.set_title("BIG AKHUN — 3D TERRAIN BLOCKOUT + CANDIDATE ROAD")
+    ax3.set_xlabel("Local east-west (m)")
+    ax3.set_ylabel("Local north-south (m)")
+    ax3.set_zlabel("Elevation (m)")
+    ax3.view_init(elev=34, azim=-58)
+    ax3.set_box_aspect((float(np.ptp(xx)), float(np.ptp(yy)), max(float(np.ptp(z)), 1.0)))
+    fig.tight_layout()
+    fig.savefig(OUT / "ahun_terrain_3d_preview.png", bbox_inches="tight")
+    plt.close(fig)
+
     report = {
         "status": "prototype",
         "source": src_info,
