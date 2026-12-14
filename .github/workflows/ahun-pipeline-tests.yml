@@ -75,6 +75,7 @@ jobs:
             locations/ahun/generated/ahun_terrain_report.json
             locations/ahun/generated/ahun_corridor_analysis.json
             locations/ahun/generated/ahun_terrain_candidates.geojson
+            locations/ahun/generated/ahun_terrain_candidate_zones.geojson
             locations/ahun/generated/ahun_terrain_candidates.png
             locations/ahun/generated/ahun_osm_comparison.json
             locations/ahun/generated/ahun_osm_comparison.png
