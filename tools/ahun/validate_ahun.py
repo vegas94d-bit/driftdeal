@@ -17,7 +17,7 @@ ROUTE_FILE = GEN / "route.geojson"
 REPORT_FILE = GEN / "build_report.json"
 
 # Broad source area used by build_ahun.py, in WGS84.
-BBOX = (43.535, 39.795, 43.558, 39.860)  # south, west, north, east
+BBOX = (43.535, 39.795, 43.560, 39.900)  # south, west, north, east
 MAX_ANCHOR_SNAP_M = 400.0
 MIN_ROUTE_LENGTH_M = 5000.0
 MAX_ROUTE_LENGTH_M = 20000.0
