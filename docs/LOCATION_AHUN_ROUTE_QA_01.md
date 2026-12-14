@@ -28,9 +28,18 @@ The candidate track is approximately 10.2 km. The difference may reflect differe
 4. The 3D terrain preview displays the candidate centerline 60 m above sampled terrain for legibility only. This offset is not present in the exported road GLB.
 5. GPX elevations and GEDTM30 elevations agree broadly (mean difference +1.18 m; RMSE 4.43 m; maximum absolute difference 14.26 m), but local deviations still require review.
 
+## OSM comparison automation
+
+The pipeline now runs `tools/ahun/compare_ahun_osm.py` after downloading and validating the published GPX. It downloads the current drivable OSM network independently, compares every GPX point to the nearest OSM road segment in UTM 37N, and writes:
+
+- `generated/ahun_osm_comparison.json` — distance distribution, outlier counts and worst point indices.
+- `generated/ahun_osm_comparison.png` — GPX/OSM overlay with point-to-road distance coloring.
+
+This is deliberately a non-destructive screening pass. It does not snap, trim, reroute or overwrite the GPX centerline. Nearest-road distance alone cannot prove alignment because parallel roads, access spurs, incomplete OSM mapping and generalized centerlines can produce misleading matches. The overlay still needs visual interpretation.
+
 ## Next validation gate
 
-- Overlay the GPX against current OSM road centerlines and recent satellite/aerial imagery.
+- Review the generated OSM overlay and distance distribution against the candidate GPX.
 - Confirm the Sputnik-side start, the summit approach, the final turn and the apparent eastern loop.
 - Only after alignment is confirmed, refine terrain resolution and road cross-section, then add shoulders, retaining cuts, barriers and markings.
 
