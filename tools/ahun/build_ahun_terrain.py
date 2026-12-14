@@ -124,6 +124,7 @@ def main() -> None:
         "mesh_watertight": bool(mesh.is_watertight),
         "mesh_bounds_local_m": mesh.bounds.tolist(),
         "local_projection": "EPSG:32637",
+        "local_origin_utm_m": [x0, y0],
         "vertical_units": "meters (source scale/offset applied)",
         "caveats": [
             "GEDTM30 is a filtered global DTM at approximately 30 m source spacing.",
