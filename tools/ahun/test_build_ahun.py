@@ -1,6 +1,9 @@
 """Offline unit tests for the OSM graph builder; no network access required."""
 
+import json
 import unittest
+from unittest.mock import MagicMock, patch
+import urllib.error
 
 import build_ahun
 
@@ -29,7 +32,7 @@ class RoadGraphTests(unittest.TestCase):
 
     def test_oneway_forward_is_directed(self):
         _, graph, _ = build_ahun.build_graph(self.osm)
-        self.assertIn((2, graph[1][0][1]), graph[1])
+        self.assertEqual([neighbor for neighbor, _ in graph[1]], [2])
         self.assertNotIn(1, [neighbor for neighbor, _ in graph.get(2, [])])
 
     def test_oneway_minus_one_reverses_direction(self):
@@ -50,10 +53,23 @@ class RoadGraphTests(unittest.TestCase):
 
     def test_nearest_only_uses_graph_nodes(self):
         nodes, graph, _ = build_ahun.build_graph(self.osm)
-        # Node 4 is intentionally disconnected from the start-side network.
         node_id, distance = build_ahun.nearest(nodes, graph, nodes[1])
         self.assertEqual(node_id, 1)
         self.assertEqual(distance, 0.0)
+
+    @patch("build_ahun.urllib.request.urlopen")
+    def test_overpass_falls_back_to_second_endpoint(self, urlopen):
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(
+            {"elements": [{"type": "node", "id": 1, "lat": 0, "lon": 0}]}
+        ).encode()
+        urlopen.side_effect = [urllib.error.URLError("primary unavailable"), response]
+
+        result = build_ahun.fetch_osm()
+
+        self.assertEqual(result["elements"][0]["id"], 1)
+        self.assertEqual(urlopen.call_count, 2)
+        self.assertIn("overpass.private.coffee", urlopen.call_args_list[1].args[0].full_url)
 
 
 if __name__ == "__main__":
