@@ -10,10 +10,16 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import trimesh
+import rasterio
+from pyproj import Transformer
+from scipy.ndimage import map_coordinates
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "locations/ahun/generated/route.geojson"
 OUT = ROOT / "locations/ahun/generated"
+TERRAIN_REPORT = OUT / "ahun_terrain_report.json"
+TERRAIN_RASTER = OUT / "ahun_terrain_crop.tif"
+ROAD_CLEARANCE_M = 0.15  # visual clearance above the sampled DTM
 ROAD_WIDTH_M = 6.5       # explicit blockout assumption, not a surveyed width
 ROAD_THICKNESS_M = 0.16
 
@@ -27,11 +33,28 @@ def main():
         raise ValueError("Expected >=20 GPX centerline points with elevation")
 
     lon, lat, elevation = coords[:, 0], coords[:, 1], coords[:, 2]
-    radius = 6378137.0
-    lat0, lon0 = float(lat.mean()), float(lon.mean())
-    x = radius * np.radians(lon - lon0) * math.cos(math.radians(lat0))
-    y = radius * np.radians(lat - lat0)
-    z = elevation - elevation[0]
+    if not TERRAIN_REPORT.exists() or not TERRAIN_RASTER.exists():
+        raise FileNotFoundError("Build the terrain blockout before the draped road mesh")
+    terrain_report = json.loads(TERRAIN_REPORT.read_text(encoding="utf-8"))
+    origin = terrain_report.get("local_origin_utm_m")
+    if not origin or len(origin) != 2:
+        raise ValueError("Terrain report has no shared UTM origin; rebuild terrain")
+    transformer = Transformer.from_crs("EPSG:4326", "EPSG:32637", always_xy=True)
+    east, north = transformer.transform(lon, lat)
+    x, y = np.asarray(east) - float(origin[0]), np.asarray(north) - float(origin[1])
+    with rasterio.open(TERRAIN_RASTER) as ds:
+        inverse = ~ds.transform
+        pixels = [inverse * (float(lo), float(la)) for lo, la in zip(lon, lat)]
+        cols = np.asarray([p[0] - 0.5 for p in pixels], dtype=float)
+        rows = np.asarray([p[1] - 0.5 for p in pixels], dtype=float)
+        if (np.any(rows < 0) or np.any(cols < 0) or
+                np.any(rows > ds.height - 1) or np.any(cols > ds.width - 1)):
+            raise ValueError("Candidate GPX leaves the terrain crop")
+        dem_elevation = map_coordinates(
+            ds.read(1), np.vstack((rows, cols)), order=1, mode="nearest"
+        )
+    elevation_delta = dem_elevation - elevation
+    road_elevation = dem_elevation + ROAD_CLEARANCE_M
     half = ROAD_WIDTH_M / 2
     left, right = [], []
 
@@ -46,8 +69,8 @@ def main():
         if length < 1e-7:
             raise ValueError(f"Degenerate tangent at centerline point {i}")
         nx, ny = -dy / length, dx / length
-        left.append((x[i] + nx * half, y[i] + ny * half, z[i]))
-        right.append((x[i] - nx * half, y[i] - ny * half, z[i]))
+        left.append((x[i] + nx * half, y[i] + ny * half, road_elevation[i]))
+        right.append((x[i] - nx * half, y[i] - ny * half, road_elevation[i]))
 
     left, right = np.asarray(left), np.asarray(right)
     vertices = []
@@ -72,8 +95,9 @@ def main():
         "source_page": feature.get("properties", {}).get("source_page"),
         "road_width_m": ROAD_WIDTH_M,
         "road_thickness_m": ROAD_THICKNESS_M,
-        "elevation_source": "published GPX trackpoint elevations",
-        "status": "candidate road slab; terrain and roadside assets not included",
+        "elevation_source": "bilinearly sampled GEDTM30 DTM + 0.15 m clearance",
+        "coordinate_frame": "EPSG:32637, shared terrain local origin",
+        "status": "candidate road slab draped to terrain blockout",
     })
     glb = OUT / "ahun_road_blockout.glb"
     scene = trimesh.Scene(mesh)
@@ -131,10 +155,17 @@ def main():
         "mesh_faces": len(mesh.faces), "mesh_watertight": bool(mesh.is_watertight),
         "mesh_volume_m3": round(float(mesh.volume), 2),
         "road_width_m": ROAD_WIDTH_M, "road_thickness_m": ROAD_THICKNESS_M,
+        "road_clearance_above_dtm_m": ROAD_CLEARANCE_M,
         "horizontal_length_m": round(float(distance[-1]), 1),
-        "elevation_start_m": float(elevation[0]), "elevation_finish_m": float(elevation[-1]),
-        "elevation_gain_m": round(float(elevation[-1]-elevation[0]), 1),
-        "status": "road ribbon only; no terrain, shoulders, barriers or collision tuning",
+        "gpx_elevation_min_m": float(np.min(elevation)),
+        "gpx_elevation_max_m": float(np.max(elevation)),
+        "dtm_elevation_min_m": float(np.min(dem_elevation)),
+        "dtm_elevation_max_m": float(np.max(dem_elevation)),
+        "gpx_minus_dtm_delta_mean_m": float(np.mean(elevation-dem_elevation)),
+        "gpx_minus_dtm_delta_rmse_m": float(np.sqrt(np.mean((elevation-dem_elevation)**2))),
+        "gpx_minus_dtm_delta_max_abs_m": float(np.max(np.abs(elevation-dem_elevation))),
+        "coordinate_frame": "EPSG:32637, same local origin as terrain GLB",
+        "status": "candidate road slab draped to GEDTM30 terrain; verify GPX against current road imagery",
     }
     (OUT / "mesh_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
