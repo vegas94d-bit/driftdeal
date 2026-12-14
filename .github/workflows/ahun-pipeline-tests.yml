@@ -29,7 +29,7 @@ jobs:
           python-version: "3.12"
 
       - name: Compile pipeline scripts
-        run: python -m py_compile tools/ahun/build_ahun.py tools/ahun/build_ahun_from_gpx.py tools/ahun/validate_ahun.py tools/ahun/geojson_to_blender.py tools/ahun/build_ahun_terrain.py tools/ahun/build_ahun_mesh.py
+        run: python -m py_compile tools/ahun/build_ahun.py tools/ahun/build_ahun_from_gpx.py tools/ahun/validate_ahun.py tools/ahun/geojson_to_blender.py tools/ahun/build_ahun_terrain.py tools/ahun/build_ahun_mesh.py tools/ahun/compare_ahun_osm.py
 
       - name: Run offline graph-builder tests
         run: python -m unittest discover -s tools/ahun -p "test_*.py" -v
