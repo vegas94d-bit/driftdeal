@@ -39,6 +39,15 @@ class CorridorSlopeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 analyze_ahun_corridor.slope_angle(10.0, distance)
 
+    def test_projected_left_normal_orientation(self):
+        normal = analyze_ahun_corridor.left_unit_normal([1.0, 0.0])
+        self.assertAlmostEqual(normal[0], 0.0)
+        self.assertAlmostEqual(normal[1], 1.0)
+
+    def test_zero_length_tangent_is_rejected(self):
+        with self.assertRaises(ValueError):
+            analyze_ahun_corridor.left_unit_normal([0.0, 0.0])
+
     def test_grouping_keeps_side_and_offset_separate(self):
         features = [
             sample(0, 0), sample(1, 20), sample(2, 40), sample(3, 60),
