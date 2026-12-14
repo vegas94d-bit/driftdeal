@@ -19,7 +19,7 @@ GPX_URL = "https://www.quaeldich.de/qdtp/anfahrten/78246_8602.gpx"
 SOURCE_PAGE = "https://www.quaeldich.de/paesse/achun/befahrungen/suedwestauffahrt-von-sotschi/"
 START = (43.540444, 39.804925)  # lat, lon; approximate Sputnik access reference
 FINISH = (43.550395, 39.843507)  # lat, lon; approximate summit road reference
-BBOX = (43.535, 39.795, 43.558, 39.850)  # south, west, north, east
+BBOX = (43.535, 39.795, 43.558, 39.860)  # south, west, north, east
 MAX_ANCHOR_SNAP_M = 400.0
 MIN_ROUTE_LENGTH_M = 5000.0
 MAX_ROUTE_LENGTH_M = 20000.0
@@ -111,6 +111,12 @@ def main() -> None:
         "start_snap_distance_m": round(start_snap, 1),
         "finish_snap_distance_m": round(finish_snap, 1),
         "route_nodes": len(coordinates),
+        "route_bounds_lon_lat": {
+            "min_lon": round(min(point[0] for point in coordinates), 7),
+            "min_lat": round(min(point[1] for point in coordinates), 7),
+            "max_lon": round(max(point[0] for point in coordinates), 7),
+            "max_lat": round(max(point[1] for point in coordinates), 7),
+        },
         "route_length_m": round(length, 1),
         "elevation_available": has_elevation,
         "validation": "candidate only; compare track with current OSM and aerial imagery",
