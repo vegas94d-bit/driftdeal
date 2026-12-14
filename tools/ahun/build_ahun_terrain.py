@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Build a first Big Akhun terrain blockout from the public GEDTM30 DTM.
+
+Source: OpenTopography-hosted GEDTM30 filtered global 1-arc-second DTM.
+The crop is a prototype window around the candidate GPX route, not a surveyed
+or final game terrain. The source is ~30 m and should not be described as
+higher-resolution data after mesh densification.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import rasterio
+from rasterio.windows import from_bounds
+from pyproj import Transformer
+import trimesh
+
+SOURCE = (
+    "https://s3.opengeohub.org/global/edtm/"
+    "filtered.dtm_edtm_m_30m_s_20060101_20151231_go_epsg.4326.3855_v20250619.tif"
+)
+# Buffered area around the candidate Ahun route, WGS84.
+BOUNDS = (39.765, 43.510, 39.905, 43.580)  # west, south, east, north
+OUT = Path("locations/ahun/generated")
+OUT.mkdir(parents=True, exist_ok=True)
+
+
+def main() -> None:
+    with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif"):
+        with rasterio.open("/vsicurl/" + SOURCE) as ds:
+            window = from_bounds(*BOUNDS, transform=ds.transform).round_offsets().round_lengths()
+            raw = ds.read(1, window=window, masked=True).astype("float32")
+            transform = ds.window_transform(window)
+            scale = ds.scales[0] if ds.scales else 1.0
+            offset = ds.offsets[0] if ds.offsets else 0.0
+            z = raw.filled(np.nan) * scale + offset
+            profile = ds.profile.copy()
+            profile.update(
+                height=z.shape[0], width=z.shape[1], transform=transform,
+                driver="GTiff", compress="deflate", predictor=3, dtype="float32",
+                count=1, nodata=-9999.0,
+            )
+            src_info = {
+                "source": SOURCE,
+                "source_crs": str(ds.crs),
+                "source_resolution_degrees": list(ds.res),
+                "source_scales": list(ds.scales),
+                "source_offsets": list(ds.offsets),
+                "source_bounds": list(ds.bounds),
+                "source_shape": [ds.height, ds.width],
+            }
+
+    if z.size == 0 or not np.isfinite(z).any():
+        raise RuntimeError("DEM crop is empty or contains no valid elevations")
+    if not np.isfinite(z).all():
+        raise RuntimeError("DEM crop contains NoData; handle mask before mesh generation")
+
+    # Raster pixel centres in geographic coordinates -> local metric coordinates.
+    rows, cols = np.indices(z.shape)
+    lon = transform.c + (cols + 0.5) * transform.a
+    lat = transform.f + (rows + 0.5) * transform.e
+    transformer = Transformer.from_crs("EPSG:4326", "EPSG:32637", always_xy=True)
+    xx, yy = transformer.transform(lon, lat)
+    # Local origin keeps GLB coordinates numerically small.
+    x0, y0 = float(xx.mean()), float(yy.mean())
+    vertices = np.column_stack(((xx - x0).ravel(), (yy - y0).ravel(), z.ravel()))
+
+    h, w = z.shape
+    faces = []
+    for r in range(h - 1):
+        base = r * w
+        for c in range(w - 1):
+            a = base + c
+            b = a + 1
+            d = a + w
+            e = d + 1
+            faces.append((a, d, b))
+            faces.append((b, d, e))
+    mesh = trimesh.Trimesh(vertices=vertices, faces=np.asarray(faces, dtype=np.int64), process=False)
+    mesh.export(OUT / "ahun_terrain_blockout.glb")
+
+    with rasterio.open(OUT / "ahun_terrain_crop.tif", "w", **profile) as dst:
+        dst.write(z.astype("float32"), 1)
+
+    fig, ax = plt.subplots(figsize=(10, 7))
+    image = ax.imshow(z, cmap="terrain", origin="upper")
+    ax.set_title("Big Akhun — GEDTM30 terrain crop (source ~30 m)")
+    ax.set_xlabel("Raster columns")
+    ax.set_ylabel("Raster rows")
+    fig.colorbar(image, ax=ax, label="Elevation (m)")
+    fig.tight_layout()
+    fig.savefig(OUT / "ahun_terrain_preview.png", dpi=160)
+    plt.close(fig)
+
+    report = {
+        "status": "prototype",
+        "source": src_info,
+        "crop_bounds_wgs84": BOUNDS,
+        "crop_shape_rows_cols": list(z.shape),
+        "elevation_min_m": float(np.min(z)),
+        "elevation_max_m": float(np.max(z)),
+        "elevation_mean_m": float(np.mean(z)),
+        "mesh_vertices": int(len(mesh.vertices)),
+        "mesh_faces": int(len(mesh.faces)),
+        "mesh_watertight": bool(mesh.is_watertight),
+        "mesh_bounds_local_m": mesh.bounds.tolist(),
+        "local_projection": "EPSG:32637",
+        "vertical_units": "meters (source scale/offset applied)",
+        "caveats": [
+            "GEDTM30 is a filtered global DTM at approximately 30 m source spacing.",
+            "This is a broad terrain blockout, not a detailed or surveyed road corridor.",
+            "The candidate GPX road has not yet been draped or reconciled against this surface.",
+            "The terrain mesh is a separate GLB; no road, vegetation, barriers, or buildings are included.",
+        ],
+    }
+    (OUT / "ahun_terrain_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()
