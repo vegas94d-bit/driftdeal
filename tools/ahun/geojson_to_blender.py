@@ -5,7 +5,7 @@
 #   blender --background --python tools/ahun/geojson_to_blender.py
 #
 # This is a geometry bootstrap, not a surveyed road mesh. Width is an explicit
-# art-authored parameter; elevation/banking/terrain are intentionally not inferred.
+# art-authored parameter; elevation is preserved when the source supplies it.
 
 import bpy
 import json
@@ -33,10 +33,11 @@ def load_centerline(path):
     if len(coords) < 2:
         raise RuntimeError("Centerline needs at least two coordinates")
     has_elevation = all(len(c) >= 3 for c in coords)
-    return [
+    points = [
         (float(c[0]), float(c[1]), float(c[2]) if has_elevation else None)
         for c in coords
     ]
+    return points, feature.get("properties", {})
 
 
 def project_local(coords):
@@ -112,16 +113,16 @@ def build_road(points):
 def main():
     if not GEOJSON.exists():
         raise FileNotFoundError(
-            f"Missing {GEOJSON}. Run build_ahun.py first and review its route."
+            f"Missing {GEOJSON}. Run a route builder first and review its candidate."
         )
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
 
-    coords = load_centerline(GEOJSON)
+    coords, route_properties = load_centerline(GEOJSON)
     points = project_local(coords)
     road = build_road(points)
-    road["source"] = "OpenStreetMap candidate centerline"
+    road["source"] = route_properties.get("source", "unspecified candidate centerline")
     road["status"] = "blockout_only"
     road["authored_width_m"] = ROAD_WIDTH_M
     road["elevation_source"] = (
