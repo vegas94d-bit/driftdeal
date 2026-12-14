@@ -64,6 +64,7 @@ jobs:
             locations/ahun/generated/ahun_terrain_blockout.glb
             locations/ahun/generated/ahun_terrain_crop.tif
             locations/ahun/generated/ahun_terrain_preview.png
+            locations/ahun/generated/ahun_terrain_3d_preview.png
             locations/ahun/generated/ahun_terrain_report.json
           if-no-files-found: error
           retention-days: 14
