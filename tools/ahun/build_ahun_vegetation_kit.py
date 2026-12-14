@@ -126,9 +126,11 @@ def main() -> None:
         mesh = scene.geometry[geometry_name].copy()
         mesh.apply_transform(transform)
         faces = mesh.vertices[mesh.faces]
-        color = tuple(float(channel) for channel in mesh.visual.face_colors[0] / 255.0)
+        import numpy as np
+        rgba = np.asarray(mesh.visual.face_colors, dtype=float).reshape((-1, 4))[0] / 255.0
+        color = tuple(rgba.tolist())
         ax.add_collection3d(Poly3DCollection(
-            faces, facecolors=[color],
+            faces, facecolors=color,
             edgecolors=(0.12, 0.12, 0.12, 0.25), linewidths=0.18
         ))
     ax.set_xlim(-2.2, 17.0)
