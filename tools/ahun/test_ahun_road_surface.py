@@ -54,7 +54,7 @@ class RoadSurfaceMeshTests(unittest.TestCase):
             [10.0, 2.0, 0.0],
             [0.0, 2.0, 0.0],
         ])
-        with self.assertRaisesRegex(ValueError, "road boundary self-intersects"):
+        with self.assertRaisesRegex(ValueError, "road footprint self-intersects"):
             build_road_surface_mesh(hairpin, width_m=6.0, crown_m=0.0)
 
     def test_seeded_visual_roughness_is_deterministic(self):
