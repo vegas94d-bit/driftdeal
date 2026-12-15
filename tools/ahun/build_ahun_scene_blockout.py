@@ -221,9 +221,12 @@ def generate_slope_placements(coords: np.ndarray, seed: int = SEED) -> list[dict
         patch_index = 0
         while cursor < distances[-1] - 160.0:
             patch_id = f"slope_{side}_{patch_index:03d}"
-            count = int(rng.integers(1, 4))
+            count = int(rng.integers(2, 6))
+            patch_offset = float(rng.uniform(145.0, 185.0))
             for segment in range(count):
-                along = float(np.clip(cursor + segment * 28.0, 0, distances[-1]))
+                # Adjacent 12 m modules overlap slightly to read as one
+                # continuous distant rock formation rather than isolated blocks.
+                along = float(np.clip(cursor + segment * 10.5, 0, distances[-1]))
                 idx = int(np.clip(np.searchsorted(distances, along), 1, len(xy)-1))
                 span = max(distances[idx] - distances[idx-1], 1e-6)
                 t = float(np.clip((along-distances[idx-1])/span, 0, 1))
@@ -233,13 +236,13 @@ def generate_slope_placements(coords: np.ndarray, seed: int = SEED) -> list[dict
                 if norm < 1e-6:
                     continue
                 normal = np.array([-tangent[1], tangent[0]]) / norm
-                offset = float(rng.uniform(125.0, 205.0))
-                pos = center + normal*sign*offset + tangent/norm*rng.uniform(-12.0, 12.0)
+                offset = float(patch_offset + rng.uniform(-2.0, 2.0))
+                pos = center + normal*sign*offset + tangent/norm*rng.uniform(-1.5, 1.5)
                 placements.append({"x_utm": float(pos[0]), "y_utm": float(pos[1]),
                     "route_distance_m": round(along, 1), "road_offset_m": round(offset, 1),
                     "side": side, "patch_id": patch_id, "segment": segment,
                     "scale": round(float(rng.uniform(0.78, 1.22)), 3),
-                    "yaw_rad": round(float(math.atan2(tangent[1], tangent[0]) + rng.uniform(-0.28, 0.28)), 4),
+                    "yaw_rad": round(float(math.atan2(tangent[1], tangent[0]) + rng.uniform(-0.05, 0.05)), 4),
                     "evidence_class": "art_assumption"})
             cursor += float(rng.uniform(520.0, 880.0))
             patch_index += 1
