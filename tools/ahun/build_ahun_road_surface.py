@@ -257,8 +257,15 @@ def build_roadside_shoulder_meshes(
                 else:
                     ranges[-1][1] = value
             selected_mesh.metadata.update({
+                "geometry_role": "separate_graded_roadside_shoulder",
                 "shoulder_side": side,
+                "road_width_m": float(road_width_m),
+                "requested_shoulder_width_m": float(shoulder_width_m),
                 "shoulder_width_m": float(selected_width),
+                "outer_drop_m": max(float(piece.metadata.get("outer_drop_m", 0.0)) for piece in pieces),
+                "terrain_conformed": all(bool(piece.metadata.get("terrain_conformed", False)) for piece in pieces),
+                "maximum_crossfall_deg": max(float(piece.metadata.get("maximum_crossfall_deg", 0.0)) for piece in pieces),
+                "dimensions_status": "art_blockout_assumption",
                 "omitted_station_count": len(selected_excluded),
                 "omitted_station_ranges": ranges,
                 "mesh_piece_count": len(pieces),
