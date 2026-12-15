@@ -2,6 +2,7 @@
 import unittest
 
 import numpy as np
+import trimesh
 
 from build_ahun_scene_blockout import generate_tree_placements, generate_rock_placements, generate_slope_placements, _tree_mesh, _mesh_face_polygons
 
