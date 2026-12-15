@@ -5,7 +5,7 @@
 | Ahun top-down route plan | Level overview | Concept reference only; replace with GIS-derived render |
 | Road centerline GeoJSON | Source geometry | Pending Overpass build |
 | Road surface material | Runtime road mesh | Not created |
-| Shoulder / guardrail / retaining-wall / drainage kit | Level dressing | Prototype GLB + preview generated; unplaced art assumptions |
+| Shoulder / guardrail / retaining-wall / drainage / rock kit | Level dressing | Prototype GLB + preview generated; unplaced art assumptions |
 | Forest vegetation kit | Level dressing | Four low-poly prototype families + preview generated; unplaced art assumptions |
 | Laurel C33 player vehicle | Gameplay vehicle | Reference/spec only |
 | Replay camera treatment | Optional analog look | Art direction approved; implementation pending |
@@ -17,3 +17,10 @@
 - Keep analog/VHS treatment optional and mostly for replay/camera modes.
 - Use worn, lived-in surfaces; avoid glossy motorsport presentation and obligatory neon.
 - Mark each visual asset as concept, approved_direction, reference_only, production_candidate, or final.
+
+
+## Rock forms
+
+- `fractured_rock_outcrop_3m`: irregular faceted outcrop proxy.
+- `rock_boulder_2m`: standalone angular boulder proxy.
+- Both are closed low-poly meshes with deterministic variation. They remain unplaced art assumptions and do not represent verified geological features or roadside locations.
