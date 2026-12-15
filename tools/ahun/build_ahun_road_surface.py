@@ -105,14 +105,17 @@ def build_road_surface_mesh(
     # the centerline is valid. Catch this before emitting invalid triangles.
     left_edge = path[:, :2] + laterals * (widths[:, None] * 0.5)
     right_edge = path[:, :2] - laterals * (widths[:, None] * 0.5)
-    for side, edge in (("left", left_edge), ("right", right_edge)):
-        crossing = _first_self_intersection(edge)
-        if crossing is not None:
-            i, j = crossing
-            raise ValueError(
-                f"{side} road boundary self-intersects between segments {i} and {j}; "
-                "increase centerline radius, add stations, or reduce road width"
-            )
+    # Test the complete plan-view footprint, not just each offset edge:
+    # a tight U-turn can make the two sides overlap while neither side alone
+    # has a self-crossing.
+    footprint = np.vstack((left_edge, right_edge[::-1]))
+    crossing = _first_self_intersection(footprint)
+    if crossing is not None:
+        i, j = crossing
+        raise ValueError(
+            f"road footprint self-intersects between boundary segments {i} and {j}; "
+            "increase centerline radius, add stations, or reduce road width"
+        )
 
     lateral_t = np.linspace(-0.5, 0.5, cross_samples)
     rng = np.random.default_rng(seed)
