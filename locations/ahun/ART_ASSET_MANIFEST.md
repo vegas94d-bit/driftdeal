@@ -24,3 +24,5 @@
 - `fractured_rock_outcrop_3m`: irregular faceted outcrop proxy.
 - `rock_boulder_2m`: standalone angular boulder proxy.
 - Both are closed low-poly meshes with deterministic variation. They remain unplaced art assumptions and do not represent verified geological features or roadside locations.
+
+- Assembled scene rock scatter: sparse outcrop/boulder clusters with deterministic scale and orientation variation. All placements are provisional composition placeholders tagged `art_assumption`; no geology or actual roadside positions are asserted.
