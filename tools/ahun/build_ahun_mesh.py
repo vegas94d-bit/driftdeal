@@ -84,17 +84,74 @@ def main():
     centerline = resample_centerline(
         source_centerline, max_segment_length_m=ROAD_MAX_STATION_SPACING_M
     )
-    # First production-oriented profile: constant blockout width, zero banking,
-    # subtle crowned cross-section. Per-station width/bank arrays are supported
-    # by the engine-neutral road-surface builder.
+
+    # Derive a conservative crossfall profile from the same piecewise-planar
+    # DTM triangles used by the clearance validator. This keeps the road as an
+    # independent mesh while allowing its cross-section to follow broad terrain
+    # slope. Steeper sections are clamped and explicitly reported as grading
+    # candidates rather than silently forcing the road into the hillside.
+    terrain_to_raster = Transformer.from_crs("EPSG:32637", ds.crs, always_xy=True)
+    raster_inverse = ~dem_transform
+
+    def sample_dtm_local_xy(local_xy):
+        local_xy = np.asarray(local_xy, dtype=float)
+        utm_e = local_xy[:, 0] + float(origin[0])
+        utm_n = local_xy[:, 1] + float(origin[1])
+        raster_x, raster_y = terrain_to_raster.transform(utm_e, utm_n)
+        pixel_cols, pixel_rows = [], []
+        for px, py in zip(raster_x, raster_y):
+            col, row = raster_inverse * (float(px), float(py))
+            pixel_cols.append(col - 0.5)
+            pixel_rows.append(row - 0.5)
+        cols = np.asarray(pixel_cols, dtype=float)
+        rows = np.asarray(pixel_rows, dtype=float)
+        valid = ((rows >= 0) & (cols >= 0) &
+                 (rows < dem_raster.shape[0] - 1) &
+                 (cols < dem_raster.shape[1] - 1))
+        if not np.all(valid):
+            raise ValueError("Road cross-section leaves the available terrain raster")
+        r0, c0 = np.floor(rows).astype(int), np.floor(cols).astype(int)
+        fr, fc = rows - r0, cols - c0
+        a, b = dem_raster[r0, c0], dem_raster[r0, c0 + 1]
+        d, e = dem_raster[r0 + 1, c0], dem_raster[r0 + 1, c0 + 1]
+        first = fr + fc <= 1.0
+        values = np.empty(len(rows), dtype=float)
+        values[first] = (a[first] + fr[first] * (d[first] - a[first]) +
+                         fc[first] * (b[first] - a[first]))
+        values[~first] = (e[~first] +
+                          (1.0 - fr[~first]) * (b[~first] - e[~first]) +
+                          (1.0 - fc[~first]) * (d[~first] - e[~first]))
+        return values
+
+    half_width = ROAD_WIDTH_M * 0.5
+    cross_offsets = np.linspace(-half_width, half_width,  nine := 9)
+    bank_profile = np.zeros(len(centerline), dtype=float)
+    raw_crossfall_deg = np.zeros(len(centerline), dtype=float)
+    for station in range(len(centerline)):
+        if station == 0:
+            tangent = centerline[1, :2] - centerline[0, :2]
+        elif station == len(centerline) - 1:
+            tangent = centerline[-1, :2] - centerline[-2, :2]
+        else:
+            tangent = centerline[station + 1, :2] - centerline[station - 1, :2]
+        tangent_length = float(np.linalg.norm(tangent))
+        if tangent_length < 1e-7:
+            raise ValueError(f"Degenerate resampled tangent at station {station}")
+        normal = np.asarray([-tangent[1], tangent[0]]) / tangent_length
+        sample_xy = centerline[station, :2] + cross_offsets[:, None] * normal
+        sample_z = sample_dtm_local_xy(sample_xy)
+        slope, _intercept = np.polyfit(cross_offsets, sample_z, 1)
+        raw_crossfall_deg[station] = math.degrees(math.atan(float(slope)))
+        bank_profile[station] = math.radians(float(np.clip(raw_crossfall_deg[station], -12.0, 12.0)))
+
     mesh = build_road_surface_mesh(
         centerline,
         width_m=ROAD_WIDTH_M,
         thickness_m=ROAD_THICKNESS_M,
-        bank_rad=0.0,
+        bank_rad=bank_profile,
         crown_m=0.025,
         roughness_m=0.0,
-        cross_samples=5,
+        cross_samples=9,
     )
     if mesh.volume < 0:
         mesh.invert()
@@ -107,7 +164,12 @@ def main():
         "source_page": feature.get("properties", {}).get("source_page"),
         "road_width_m": ROAD_WIDTH_M,
         "road_thickness_m": ROAD_THICKNESS_M,
-        "cross_section_samples": 5,
+        "cross_section_samples": 9,
+        "banking_source": "least-squares fit to 9 cross-section samples against the exact piecewise-planar GEDTM30 surface",
+        "banking_clamp_deg": 12.0,
+        "banking_profile_deg_min": float(np.min(np.rad2deg(bank_profile))),
+        "banking_profile_deg_max": float(np.max(np.rad2deg(bank_profile))),
+        "crossfall_over_clamp_station_count": int(np.count_nonzero(np.abs(raw_crossfall_deg) > 12.0)),
         "source_centerline_points": len(source_centerline),
         "generated_centerline_points": len(centerline),
         "max_station_spacing_m": ROAD_MAX_STATION_SPACING_M,
@@ -350,7 +412,11 @@ def main():
             side: (value.metadata["mesh_piece_count"] if value is not None else 0)
             for side, value in shoulders.items()
         },
-        "cross_section_samples": 5, "crown_m": 0.025, "banking": "zero in initial blockout",
+        "cross_section_samples": 9, "crown_m": 0.025,
+        "banking": "per-station terrain-derived crossfall, clamped to +/-12 degrees",
+        "banking_profile_deg_min": float(np.min(np.rad2deg(bank_profile))),
+        "banking_profile_deg_max": float(np.max(np.rad2deg(bank_profile))),
+        "crossfall_over_clamp_station_count": int(np.count_nonzero(np.abs(raw_crossfall_deg) > 12.0)),
         "road_clearance_above_dtm_m": ROAD_CLEARANCE_M,
         "horizontal_length_m": round(float(distance[-1]), 1),
         "gpx_elevation_min_m": float(np.min(elevation)),
