@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from build_ahun_scene_blockout import generate_tree_placements
+from build_ahun_scene_blockout import generate_tree_placements, _tree_mesh
 
 
 class ScenePlacementTests(unittest.TestCase):
@@ -35,6 +35,16 @@ class ScenePlacementTests(unittest.TestCase):
         placements = generate_tree_placements(self.coords, seed=23)
         self.assertTrue(all(p["kind"] in {"conifer", "broadleaf"} for p in placements))
         self.assertTrue(all(4.8 <= p["height_m"] <= 9.4 for p in placements))
+
+
+    def test_tree_meshes_have_valid_height_and_closed_geometry(self):
+        for kind, height in (("conifer", 9.0), ("broadleaf", 6.5)):
+            mesh = _tree_mesh(kind, height, seed=31)
+            actual_height = float(mesh.bounds[1, 2] - mesh.bounds[0, 2])
+            self.assertGreater(actual_height, height * 0.78)
+            self.assertLess(actual_height, height * 1.15)
+            self.assertTrue(mesh.is_watertight)
+            self.assertTrue(np.isfinite(mesh.vertices).all())
 
 
 if __name__ == "__main__":
