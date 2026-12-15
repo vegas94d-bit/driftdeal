@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Validate a local high-resolution DEM before it enters the Ahun terrain pipeline."""
+"""Validate a local high-resolution DEM before it enters the Ahun terrain pipeline.
+
+Validation is a screening gate only; source provenance and vertical datum still
+require human review before production geometry is generated.
+"""
 from __future__ import annotations
 import argparse
 import json
