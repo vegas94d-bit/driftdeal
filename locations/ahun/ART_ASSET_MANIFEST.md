@@ -26,3 +26,5 @@
 - Both are closed low-poly meshes with deterministic variation. They remain unplaced art assumptions and do not represent verified geological features or roadside locations.
 
 - Assembled scene rock scatter: sparse outcrop/boulder clusters with deterministic scale and orientation variation. All placements are provisional composition placeholders tagged `art_assumption`; no geology or actual roadside positions are asserted.
+
+- rock_slope_segment_12m: large faceted backdrop module with an irregular ridge profile. Closed low-poly mesh for distant composition and scale tests only; not a surveyed cliff or confirmed Ahun rock face.
