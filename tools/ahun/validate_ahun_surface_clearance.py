@@ -26,6 +26,7 @@ MESHES = {
 }
 REPORT = OUT / "ahun_surface_clearance_report.json"
 ROUTE = OUT / "route.geojson"
+STATION_PROFILE = OUT / "ahun_road_station_profile.json"
 NEGATIVE_TOLERANCE_M = -0.01
 
 
@@ -104,6 +105,16 @@ def main():
         np.asarray(route_north) - float(origin[1]),
     ))
     route_tree = cKDTree(route_local)
+    if not STATION_PROFILE.exists():
+        raise FileNotFoundError(STATION_PROFILE)
+    station_profile = json.loads(STATION_PROFILE.read_text(encoding="utf-8"))["stations"]
+    profile_xy = np.asarray(
+        [[station["local_x_m"], station["local_y_m"]] for station in station_profile],
+        dtype=float,
+    )
+    if len(profile_xy) < 2:
+        raise ValueError("Road station profile must contain at least two stations")
+    profile_tree = cKDTree(profile_xy)
     to_geo = Transformer.from_crs("EPSG:32637", "EPSG:4326", always_xy=True)
     results = {}
     with rasterio.open(RASTER) as ds:
@@ -142,6 +153,9 @@ def main():
             worst_indices = np.argsort(clearance)[:worst_count]
             worst_points = valid_points[worst_indices]
             _, nearest_stations = route_tree.query(worst_points[:, :2], k=1)
+            profile_distances, nearest_profile_stations = profile_tree.query(
+                worst_points[:, :2], k=1
+            )
             worst_geo_x, worst_geo_y = to_geo.transform(
                 worst_points[:, 0] + float(origin[0]),
                 worst_points[:, 1] + float(origin[1]),
@@ -149,9 +163,12 @@ def main():
             worst_samples = []
             for sample_index, point, gap, station, geo_x, geo_y in zip(
                 worst_indices, worst_points, clearance[worst_indices],
-                nearest_stations, worst_geo_x, worst_geo_y
+                nearest_stations, worst_geo_x, worst_geo_y,
+                profile_distances, nearest_profile_stations
             ):
                 station = int(station)
+                profile_distance = float(profile_distance)
+                profile_station = station_profile[int(profile_station)]
                 if station == 0:
                     tangent = route_local[1] - route_local[0]
                 elif station == len(route_local) - 1:
@@ -172,6 +189,12 @@ def main():
                     "mesh_z_m": float(point[2]),
                     "longitude": float(geo_x),
                     "latitude": float(geo_y),
+                    "nearest_generated_station_index": int(profile_station["station_index"]),
+                    "nearest_generated_station_chainage_m": float(profile_station["chainage_m"]),
+                    "distance_to_generated_station_m": float(profile_distance),
+                    "raw_dtm_crossfall_deg_at_station": float(profile_station["raw_dtm_crossfall_deg"]),
+                    "applied_bank_deg_at_station": float(profile_station["applied_bank_deg"]),
+                    "banking_clamped_at_station": bool(profile_station["banking_clamped"]),
                 })
             results[label] = {
                 "status": "sampled",
