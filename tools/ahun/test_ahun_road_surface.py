@@ -29,6 +29,19 @@ class RoadSurfaceMeshTests(unittest.TestCase):
         np.testing.assert_allclose(mesh.metadata["width_profile_m"], widths)
         np.testing.assert_allclose(mesh.metadata["banking_profile_rad"], banks)
 
+    def test_banking_changes_crossfall_and_rejects_nonfinite_dimensions(self):
+        angle = np.deg2rad(4.0)
+        mesh = build_road_surface_mesh(
+            self.path[:2], width_m=6.0, bank_rad=angle, crown_m=0.0
+        )
+        top = mesh.vertices[:10].reshape(2, 5, 3)
+        expected = np.tan(angle) * 6.0
+        np.testing.assert_allclose(top[0, -1, 2] - top[0, 0, 2], expected, atol=1e-8)
+        with self.assertRaises(ValueError):
+            build_road_surface_mesh(self.path, thickness_m=float("nan"))
+        with self.assertRaises(ValueError):
+            build_road_surface_mesh(self.path, cross_samples=4.0)
+
     def test_zero_crown_and_zero_roughness_keep_centerline_height(self):
         mesh = build_road_surface_mesh(self.path, crown_m=0.0, roughness_m=0.0)
         top = mesh.vertices[:len(self.path) * 5].reshape(len(self.path), 5, 3)
