@@ -317,6 +317,7 @@ def main():
         "shoulder_dimensions_status": "art_blockout_assumption",
         "shoulder_terrain_conformed": False,
         "shoulder_terrain_diagnostics": shoulder_diagnostics_path.name,
+        "shoulder_cut_fill_candidates_geojson": shoulder_cut_fill_path.name,
         "shoulder_terrain_maximum_dtm_implied_crossfall_deg": {side: value["maximum_dtm_implied_crossfall_deg"] for side, value in shoulder_terrain_diagnostics.items()},
         "shoulder_terrain_stations_over_25deg": {side: value["stations_over_25deg"] for side, value in shoulder_terrain_diagnostics.items()},
         "shoulder_maximum_crossfall_deg": {side: value.metadata["maximum_crossfall_deg"] for side, value in shoulders.items()},
