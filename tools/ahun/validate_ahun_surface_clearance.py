@@ -161,14 +161,14 @@ def main():
                 worst_points[:, 1] + float(origin[1]),
             )
             worst_samples = []
-            for sample_index, point, gap, station, geo_x, geo_y in zip(
+            for sample_index, point, gap, station, geo_x, geo_y, profile_distance, profile_station_index in zip(
                 worst_indices, worst_points, clearance[worst_indices],
                 nearest_stations, worst_geo_x, worst_geo_y,
                 profile_distances, nearest_profile_stations
             ):
                 station = int(station)
                 profile_distance = float(profile_distance)
-                profile_station = station_profile[int(profile_station)]
+                profile_station = station_profile[int(profile_station_index)]
                 if station == 0:
                     tangent = route_local[1] - route_local[0]
                 elif station == len(route_local) - 1:
