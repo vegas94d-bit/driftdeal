@@ -22,6 +22,36 @@ def _station_values(value, count: int, name: str) -> np.ndarray:
     return values
 
 
+
+def _segments_intersect_2d(a, b, c, d, eps=1e-9) -> bool:
+    """Return True for a proper 2D segment crossing or non-adjacent touch."""
+    def orient(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    def on_segment(p, q, r):
+        return (min(p[0], r[0]) - eps <= q[0] <= max(p[0], r[0]) + eps and
+                min(p[1], r[1]) - eps <= q[1] <= max(p[1], r[1]) + eps)
+
+    o1, o2 = orient(a, b, c), orient(a, b, d)
+    o3, o4 = orient(c, d, a), orient(c, d, b)
+    if ((o1 > eps and o2 < -eps) or (o1 < -eps and o2 > eps)) and (
+        (o3 > eps and o4 < -eps) or (o3 < -eps and o4 > eps)
+    ):
+        return True
+    return ((abs(o1) <= eps and on_segment(a, c, b)) or
+            (abs(o2) <= eps and on_segment(a, d, b)) or
+            (abs(o3) <= eps and on_segment(c, a, d)) or
+            (abs(o4) <= eps and on_segment(c, b, d)))
+
+
+def _first_self_intersection(points: np.ndarray):
+    """Return indices of the first non-adjacent crossing in an open polyline."""
+    for i in range(len(points) - 1):
+        for j in range(i + 2, len(points) - 1):
+            if _segments_intersect_2d(points[i], points[i + 1], points[j], points[j + 1]):
+                return i, j
+    return None
+
 def build_road_surface_mesh(
     centerline,
     width_m=6.5,
@@ -71,6 +101,19 @@ def build_road_surface_mesh(
         tangents[i] = delta / length
 
     laterals = np.column_stack((-tangents[:, 1], tangents[:, 0]))
+    # Tight hairpins can fold the inside offset through itself even when
+    # the centerline is valid. Catch this before emitting invalid triangles.
+    left_edge = path[:, :2] + laterals * (widths[:, None] * 0.5)
+    right_edge = path[:, :2] - laterals * (widths[:, None] * 0.5)
+    for side, edge in (("left", left_edge), ("right", right_edge)):
+        crossing = _first_self_intersection(edge)
+        if crossing is not None:
+            i, j = crossing
+            raise ValueError(
+                f"{side} road boundary self-intersects between segments {i} and {j}; "
+                "increase centerline radius, add stations, or reduce road width"
+            )
+
     lateral_t = np.linspace(-0.5, 0.5, cross_samples)
     rng = np.random.default_rng(seed)
     top = np.empty((count, cross_samples, 3), dtype=float)
