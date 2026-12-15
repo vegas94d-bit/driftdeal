@@ -36,35 +36,65 @@ MAX_OFFSET_M = 145.0
 
 
 def _tree_mesh(kind: str, height: float, seed: int) -> trimesh.Trimesh:
-    """Build a compact, stylized placeholder tree around local origin."""
+    """Build a layered, irregular low-poly tree instead of a primitive cone."""
     rng = np.random.default_rng(seed)
     parts = []
-    trunk_h = height * (0.34 if kind == "conifer" else 0.43)
-    trunk = trimesh.creation.cylinder(radius=height * 0.018, height=trunk_h, sections=7)
+    trunk_h = height * (0.37 if kind == "conifer" else 0.43)
+    trunk = trimesh.creation.cylinder(radius=height * 0.017, height=trunk_h, sections=7)
     trunk.apply_translation((0, 0, trunk_h / 2))
     trunk.visual.face_colors = [76, 64, 51, 255]
     parts.append(trunk)
+
+    dark = ([39, 59, 48, 255], [48, 70, 55, 255], [58, 79, 60, 255])
+    light = ([62, 82, 61, 255], [74, 91, 66, 255], [83, 99, 70, 255])
+
     if kind == "conifer":
-        tiers = 4
-        for i in range(tiers):
-            z0 = trunk_h * 0.52 + i * height * 0.135
-            radius = height * (0.20 - i * 0.032) * float(rng.uniform(0.88, 1.12))
-            crown_h = height * 0.36
-            crown = trimesh.creation.cone(radius=radius, height=crown_h, sections=8)
-            crown.apply_translation((float(rng.uniform(-.04,.04))*height, 0, z0 + crown_h/2))
-            crown.visual.face_colors = [int(v) for v in rng.choice(
-                ([43, 65, 53, 255], [54, 77, 61, 255], [67, 88, 67, 255]))]
+        # Four irregular branch whorls. Ellipsoidal boughs create a broken,
+        # layered silhouette without a single smooth cone profile.
+        for tier in range(4):
+            z = trunk_h * 0.52 + tier * height * 0.135
+            tier_reach = height * (0.235 - tier * 0.038)
+            branch_count = int(rng.integers(5, 8))
+            for branch in range(branch_count):
+                angle = (2 * math.pi * branch / branch_count
+                         + float(rng.uniform(-0.22, 0.22)) + tier * 0.31)
+                reach = tier_reach * float(rng.uniform(0.78, 1.12))
+                width = height * float(rng.uniform(0.055, 0.085))
+                depth = height * float(rng.uniform(0.045, 0.075))
+                bough = trimesh.creation.icosphere(subdivisions=1, radius=1.0)
+                bough.vertices *= np.array([reach * 0.78, width, depth])
+                bough.apply_transform(trimesh.transformations.rotation_matrix(angle, [0, 0, 1]))
+                bough.apply_translation((math.cos(angle) * reach * 0.48,
+                                         math.sin(angle) * reach * 0.48,
+                                         z - height * float(rng.uniform(0.015, 0.055))))
+                bough.visual.face_colors = list(rng.choice(dark))
+                parts.append(bough)
+            crown = trimesh.creation.icosphere(subdivisions=1, radius=1.0)
+            crown.vertices *= np.array([tier_reach * 0.58, tier_reach * 0.54,
+                                        height * 0.105])
+            crown.apply_translation((0, 0, z + height * 0.015))
+            crown.visual.face_colors = list(rng.choice(light))
             parts.append(crown)
     else:
-        for i in range(5):
-            radius = height * float(rng.uniform(.13, .19))
-            crown = trimesh.creation.icosphere(subdivisions=1, radius=radius)
-            crown.apply_translation((float(rng.uniform(-.18,.18))*height,
-                                     float(rng.uniform(-.16,.16))*height,
-                                     trunk_h + height * float(rng.uniform(.22,.40))))
-            crown.visual.face_colors = [int(v) for v in rng.choice(
-                ([57, 77, 58, 255], [73, 91, 66, 255], [83, 99, 70, 255]))]
-            parts.append(crown)
+        # Broadleaf crown: asymmetric lobes with varied size and height.
+        for cluster in range(9):
+            angle = float(rng.uniform(0, 2 * math.pi))
+            radial = float(rng.uniform(0.0, height * 0.19))
+            radius = height * float(rng.uniform(0.105, 0.17))
+            lobe = trimesh.creation.icosphere(subdivisions=1, radius=1.0)
+            lobe.vertices *= np.array([
+                radius * float(rng.uniform(0.9, 1.35)),
+                radius * float(rng.uniform(0.75, 1.15)),
+                radius * float(rng.uniform(0.72, 1.18)),
+            ])
+            lobe.apply_translation((
+                math.cos(angle) * radial,
+                math.sin(angle) * radial,
+                trunk_h + height * float(rng.uniform(0.19, 0.43)),
+            ))
+            lobe.visual.face_colors = list(rng.choice(light if cluster % 3 else dark))
+            parts.append(lobe)
+
     return trimesh.util.concatenate(parts)
 
 
