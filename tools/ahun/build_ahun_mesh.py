@@ -177,7 +177,7 @@ def main():
         "generated_centerline_points": len(centerline),
         "max_station_spacing_m": ROAD_MAX_STATION_SPACING_M,
         "crown_m": 0.025,
-        "banking": "zero in initial terrain-aligned blockout; per-station bank profile supported",
+        "banking": "per-station terrain-derived crossfall, clamped to +/-12 degrees",
         "elevation_source": "bilinearly sampled GEDTM30 DTM + 0.15 m clearance",
         "coordinate_frame": "EPSG:32637, shared terrain local origin",
         "status": "candidate road slab draped to terrain blockout",
