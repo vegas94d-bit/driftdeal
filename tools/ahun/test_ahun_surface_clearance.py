@@ -18,7 +18,7 @@ class PiecewiseTriangleSamplerTests(unittest.TestCase):
 
     def test_rejects_samples_outside_complete_cells(self):
         z = np.zeros((3, 3))
-        values, valid = sample_piecewise_triangles(z, np.array([-0.1, 1.9]), np.array([0.5, 1.0]))
+        values, valid = sample_piecewise_triangles(z, np.array([-0.1, 2.0]), np.array([0.5, 1.0]))
         self.assertFalse(valid.any())
         self.assertTrue(np.isnan(values).all())
 
