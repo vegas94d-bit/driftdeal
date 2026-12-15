@@ -72,7 +72,7 @@ jobs:
           path: |
             locations/ahun/generated/route.geojson
             locations/ahun/generated/build_report.json
-            locations/ahun/generated/ahun_road_blockout.glb
+            locations/ahun/generated/ahun_road_blockout.glb\n            locations/ahun/generated/ahun_shoulder_blockout.glb
             locations/ahun/generated/ahun_route_plan.png
             locations/ahun/generated/ahun_road_width_detail.png
             locations/ahun/generated/ahun_elevation_profile.png
