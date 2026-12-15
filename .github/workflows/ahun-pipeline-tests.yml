@@ -31,7 +31,7 @@ jobs:
           python-version: "3.12"
 
       - name: Compile pipeline scripts
-        run: python -m py_compile tools/ahun/build_ahun.py tools/ahun/build_ahun_from_gpx.py tools/ahun/validate_ahun.py tools/ahun/geojson_to_blender.py tools/ahun/build_ahun_terrain.py tools/ahun/build_ahun_mesh.py tools/ahun/build_ahun_road_surface.py tools/ahun/test_ahun_road_surface.py tools/ahun/validate_ahun_dem.py tools/ahun/test_ahun_dem.py tools/ahun/compare_ahun_osm.py tools/ahun/validate_ahun_package.py tools/ahun/test_ahun_package.py tools/ahun/analyze_ahun_corridor.py tools/ahun/build_ahun_roadside_kit.py tools/ahun/build_ahun_vegetation_kit.py tools/ahun/build_ahun_scene_blockout.py
+        run: python -m py_compile tools/ahun/build_ahun.py tools/ahun/build_ahun_from_gpx.py tools/ahun/validate_ahun.py tools/ahun/geojson_to_blender.py tools/ahun/build_ahun_terrain.py tools/ahun/build_ahun_mesh.py tools/ahun/build_ahun_road_surface.py tools/ahun/test_ahun_road_surface.py tools/ahun/validate_ahun_dem.py tools/ahun/test_ahun_dem.py tools/ahun/compare_ahun_osm.py tools/ahun/validate_ahun_package.py tools/ahun/test_ahun_package.py tools/ahun/analyze_ahun_corridor.py tools/ahun/build_ahun_roadside_kit.py tools/ahun/build_ahun_vegetation_kit.py tools/ahun/build_ahun_scene_blockout.py tools/ahun/validate_ahun_surface_clearance.py tools/ahun/test_ahun_surface_clearance.py
 
       - name: Install pipeline dependencies
         run: python -m pip install -r tools/ahun/requirements-terrain.txt
@@ -65,7 +65,7 @@ jobs:
       - name: Build terrain-aligned 3D road ribbon and previews
         run: python tools/ahun/build_ahun_mesh.py
 
-      - name: Assemble first terrain, road and provisional forest scene
+      - name: Screen road and shoulder clearance against terrain triangles\n        run: python tools/ahun/validate_ahun_surface_clearance.py\n\n      - name: Assemble first terrain, road and provisional forest scene
         run: python tools/ahun/build_ahun_scene_blockout.py
 
       - name: Upload route, GLB mesh and previews
@@ -80,7 +80,7 @@ jobs:
             locations/ahun/generated/ahun_route_plan.png
             locations/ahun/generated/ahun_road_width_detail.png
             locations/ahun/generated/ahun_elevation_profile.png
-            locations/ahun/generated/mesh_report.json
+            locations/ahun/generated/mesh_report.json\n            locations/ahun/generated/ahun_surface_clearance_report.json
             locations/ahun/generated/ahun_shoulder_terrain_diagnostics.json
             locations/ahun/generated/ahun_shoulder_cut_fill_candidates.geojson
             locations/ahun/generated/ahun_terrain_blockout.glb
