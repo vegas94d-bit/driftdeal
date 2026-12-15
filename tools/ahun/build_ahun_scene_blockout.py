@@ -176,9 +176,14 @@ def main() -> None:
     east, north = Transformer.from_crs("EPSG:4326", "EPSG:32637", always_xy=True).transform(coords[:,0], coords[:,1])
     rx, ry = np.asarray(east)-origin[0], np.asarray(north)-origin[1]
     fig, ax = plt.subplots(figsize=(12, 8), dpi=170)
-    ax.imshow(plt.imread(OUT / "ahun_terrain_preview.png"), extent=[
-        terrain.bounds[0,0], terrain.bounds[1,0], terrain.bounds[0,1], terrain.bounds[1,1]
-    ], alpha=.38, aspect="auto")
+    with rasterio.open(RASTER) as ds:
+        dem = ds.read(1)
+        rows, cols = np.indices(dem.shape)
+        lon_grid = ds.transform.c + (cols + .5) * ds.transform.a
+        lat_grid = ds.transform.f + (rows + .5) * ds.transform.e
+        grid_e, grid_n = Transformer.from_crs("EPSG:4326", "EPSG:32637", always_xy=True).transform(lon_grid, lat_grid)
+        ax.scatter(np.asarray(grid_e).ravel()-origin[0], np.asarray(grid_n).ravel()-origin[1],
+                   c=dem.ravel(), s=3, cmap="terrain", alpha=.72, linewidths=0)
     ax.plot(rx, ry, color="#282d32", linewidth=1.5, label="candidate road ribbon")
     colors = ["#466447" if p["kind"] == "conifer" else "#87936c" for p in placements if "z_m" in p]
     px = [p["x_utm"]-origin[0] for p in placements if "z_m" in p]
