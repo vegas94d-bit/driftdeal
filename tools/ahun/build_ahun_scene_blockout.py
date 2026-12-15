@@ -14,6 +14,7 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 import numpy as np
 import rasterio
 import trimesh
@@ -407,10 +408,22 @@ def main() -> None:
             s=[max(5, p["height_m"]*1.3) for p in valid],
             alpha=.88, depthshade=True, label="provisional tree crowns"
         )
-    if valid_slopes:
-        ax3.scatter([p["x_utm"]-origin[0] for p in valid_slopes], [p["y_utm"]-origin[1] for p in valid_slopes], [p["z_m"]+2.0*p["scale"] for p in valid_slopes], c="#625e56", marker="^", s=[max(18, p["scale"]*28) for p in valid_slopes], alpha=.85, label="distant rock-slope masses")
-    if valid_rocks:
-        ax3.scatter([p["x_utm"]-origin[0] for p in valid_rocks], [p["y_utm"]-origin[1] for p in valid_rocks], [p["z_m"]+0.5 for p in valid_rocks], c="#77736a", marker="D", s=[max(9, p["scale"]*15) for p in valid_rocks], alpha=.95, label="rock placeholders")
+    def add_faceted_meshes(meshes, color, label, alpha=.92):
+        # Render actual low-poly faces in the review image, not just placement markers.
+        polygons = [mesh.vertices[mesh.faces] for mesh in meshes if len(mesh.faces)]
+        if polygons:
+            collection = Poly3DCollection(
+                np.concatenate(polygons, axis=0),
+                facecolors=color, edgecolors="#494841",
+                linewidths=.10, alpha=alpha
+            )
+            collection.set_label(label)
+            ax3.add_collection3d(collection)
+
+    if slopes:
+        add_faceted_meshes(slopes, "#777267", "rock-slope mesh geometry", alpha=.94)
+    if rocks:
+        add_faceted_meshes(rocks, "#8a8376", "outcrop / boulder mesh geometry", alpha=.96)
     ax3.set_title("BIG AKHUN — ENVIRONMENT BLOCKOUT / OBLIQUE REVIEW")
     ax3.set_xlabel("Local east (m)")
     ax3.set_ylabel("Local north (m)")
