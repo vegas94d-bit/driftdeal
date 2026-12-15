@@ -66,6 +66,12 @@ class RoadSurfaceMeshTests(unittest.TestCase):
         b = build_road_surface_mesh(self.path, roughness_m=0.004, seed=12)
         np.testing.assert_allclose(a.vertices, b.vertices)
 
+    def test_rejects_duplicate_consecutive_centerline_stations(self):
+        broken = self.path.copy()
+        broken[2, :2] = broken[1, :2]
+        with self.assertRaisesRegex(ValueError, "duplicate consecutive centerline stations"):
+            build_road_surface_mesh(broken)
+
     def test_rejects_invalid_width_and_degenerate_tangent(self):
         with self.assertRaises(ValueError):
             build_road_surface_mesh(self.path, width_m=0.0)
