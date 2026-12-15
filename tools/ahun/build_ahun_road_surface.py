@@ -85,29 +85,36 @@ def build_road_surface_mesh(
     layer = count * cross_samples
     faces = []
 
+    def add_quad(a, b, c, d):
+        # Trimesh consumes triangles; split each cross-section quad explicitly.
+        faces.append((a, b, c))
+        faces.append((a, c, d))
+
     # Top and bottom strips.
     for i in range(count - 1):
         for j in range(cross_samples - 1):
             a = i * cross_samples + j
             b = (i + 1) * cross_samples + j
-            faces.append((a, b, b + 1, a + 1))
-            faces.append((layer + a + 1, layer + b + 1, layer + b, layer + a))
+            add_quad(a, b, b + 1, a + 1)
+            add_quad(layer + a + 1, layer + b + 1, layer + b, layer + a)
 
     # Outer side walls along both road edges.
     for i in range(count - 1):
         for j in (0, cross_samples - 1):
             a = i * cross_samples + j
             b = (i + 1) * cross_samples + j
-            faces.append((a, layer + a, layer + b, b) if j == 0 else
-                         (a, b, layer + b, layer + a))
+            if j == 0:
+                add_quad(a, layer + a, layer + b, b)
+            else:
+                add_quad(a, b, layer + b, layer + a)
 
     # End caps.
     for j in range(cross_samples - 1):
         a, b = j, j + 1
-        faces.append((a, b, layer + b, layer + a))
+        add_quad(a, b, layer + b, layer + a)
         a = (count - 1) * cross_samples + j
         b = a + 1
-        faces.append((a, layer + a, layer + b, b))
+        add_quad(a, layer + a, layer + b, b)
 
     mesh = trimesh.Trimesh(vertices=vertices, faces=np.asarray(faces), process=True)
     if mesh.volume < 0:
