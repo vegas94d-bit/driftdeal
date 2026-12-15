@@ -111,10 +111,11 @@ def build_roadside_shoulder_meshes(
     outer_drop_m: float = 0.12,
     thickness_m: float = 0.12,
 ) -> dict[str, trimesh.Trimesh]:
-    """Build separate left/right graded shoulder slabs adjoining the road edges.
+    """Build separate left/right graded shoulder slabs adjoining road edges.
 
-    Shoulder dimensions and crossfall are blockout assumptions. Each shoulder
-    is a separate closed mesh, sharing its inner boundary with the road edge.
+    A global width fallback is used per side: on tight route geometry the
+    shoulder narrows until its complete footprint no longer self-intersects.
+    All dimensions remain provisional art/blockout assumptions.
     """
     path = np.asarray(centerline, dtype=float)
     values = np.asarray([road_width_m, shoulder_width_m, outer_drop_m, thickness_m], dtype=float)
@@ -133,33 +134,56 @@ def build_roadside_shoulder_meshes(
             raise ValueError(f"degenerate centerline tangent at station {i}")
         tangents[i] = delta / length
     laterals = np.column_stack((-tangents[:, 1], tangents[:, 0]))
-    offset = road_width_m * 0.5 + shoulder_width_m * 0.5
-    bank = math.atan(outer_drop_m / shoulder_width_m)
     result = {}
-    for side, sign in (("left", 1.0), ("right", -1.0)):
-        shoulder_path = path.copy()
-        shoulder_path[:, :2] += laterals * (sign * offset)
-        shoulder_path[:, 2] -= outer_drop_m * 0.5
-        mesh = build_road_surface_mesh(
-            shoulder_path,
-            width_m=shoulder_width_m,
-            bank_rad=-sign * bank,
-            crown_m=0.0,
-            thickness_m=thickness_m,
-            roughness_m=0.0,
-            cross_samples=3,
-        )
-        mesh.metadata.update({
-            "geometry_role": "separate_graded_roadside_shoulder",
-            "shoulder_side": side,
-            "road_width_m": float(road_width_m),
-            "shoulder_width_m": float(shoulder_width_m),
-            "outer_drop_m": float(outer_drop_m),
-            "dimensions_status": "art_blockout_assumption",
-        })
-        result[side] = mesh
-    return result
+    candidates = []
+    width = float(shoulder_width_m)
+    while width >= max(0.30, outer_drop_m / math.tan(math.radians(25.0))):
+        candidates.append(round(width, 4))
+        width -= 0.15
+    if not candidates or candidates[-1] > 0.30:
+        candidates.append(0.30)
 
+    for side, sign in (("left", 1.0), ("right", -1.0)):
+        last_error = None
+        for effective_width in candidates:
+            offset = road_width_m * 0.5 + effective_width * 0.5
+            shoulder_path = path.copy()
+            shoulder_path[:, :2] += laterals * (sign * offset)
+            shoulder_path[:, 2] -= outer_drop_m * 0.5
+            bank = math.atan(outer_drop_m / effective_width)
+            try:
+                mesh = build_road_surface_mesh(
+                    shoulder_path,
+                    width_m=effective_width,
+                    bank_rad=-sign * bank,
+                    crown_m=0.0,
+                    thickness_m=thickness_m,
+                    roughness_m=0.0,
+                    cross_samples=3,
+                )
+            except ValueError as exc:
+                if "road footprint self-intersects" not in str(exc):
+                    raise
+                last_error = exc
+                continue
+            mesh.metadata.update({
+                "geometry_role": "separate_graded_roadside_shoulder",
+                "shoulder_side": side,
+                "road_width_m": float(road_width_m),
+                "requested_shoulder_width_m": float(shoulder_width_m),
+                "shoulder_width_m": float(effective_width),
+                "outer_drop_m": float(outer_drop_m),
+                "dimensions_status": "art_blockout_assumption",
+                "width_adapted_for_clearance": bool(effective_width < shoulder_width_m),
+            })
+            result[side] = mesh
+            break
+        else:
+            raise ValueError(
+                f"could not build non-self-intersecting {side} shoulder at minimum "
+                f"width {candidates[-1]:.2f} m: {last_error}"
+            )
+    return result
 
 def build_road_surface_mesh(
     centerline,
