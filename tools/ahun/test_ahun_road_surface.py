@@ -53,6 +53,22 @@ class RoadSurfaceMeshTests(unittest.TestCase):
             self.assertAlmostEqual(mesh.metadata["shoulder_width_m"], 1.25)
             self.assertEqual(mesh.metadata["dimensions_status"], "art_blockout_assumption")
 
+    def test_shoulder_omits_only_tight_hairpin_side_when_no_clearance_exists(self):
+        tight_hairpin = np.array([
+            [0.0, 0.0, 10.0],
+            [20.0, 0.0, 10.0],
+            [20.0, 2.4, 10.0],
+            [0.0, 2.4, 10.0],
+        ])
+        shoulders = build_roadside_shoulder_meshes(
+            tight_hairpin, road_width_m=2.0, shoulder_width_m=0.5,
+            outer_drop_m=0.12, thickness_m=0.12,
+        )
+        self.assertIsNone(shoulders["left"])
+        self.assertIsNotNone(shoulders["right"])
+        self.assertTrue(shoulders["right"].is_watertight)
+        self.assertGreater(shoulders["right"].metadata["mesh_piece_count"], 0)
+
     def test_shoulder_outer_edge_conforms_to_sampled_terrain(self):
         flat_path = self.path.copy()
         flat_path[:, 2] = 10.0
