@@ -20,6 +20,7 @@ permissions:
 jobs:
   python-checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -46,6 +47,7 @@ jobs:
 
       - name: Compare GPX candidate against current OSM roads
         run: python tools/ahun/compare_ahun_osm.py
+        timeout-minutes: 3
         continue-on-error: true
 
       - name: Build GEDTM30 terrain blockout
