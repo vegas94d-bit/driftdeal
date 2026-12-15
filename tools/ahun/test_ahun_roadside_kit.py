@@ -13,11 +13,27 @@ class RoadsideKitTests(unittest.TestCase):
         for spec in build_ahun_roadside_kit.ASSET_SPECS.values():
             self.assertEqual(spec["evidence_class"], "art_assumption")
 
-    def test_kit_contains_four_distinct_module_families(self):
-        self.assertEqual(len(build_ahun_roadside_kit.ASSET_SPECS), 4)
+    def test_kit_contains_six_distinct_module_families(self):
+        self.assertEqual(len(build_ahun_roadside_kit.ASSET_SPECS), 6)
         self.assertIn("reflector tabs", build_ahun_roadside_kit.ASSET_SPECS["guardrail_proxy_4m"]["components"])
         self.assertIn("panel joints", build_ahun_roadside_kit.ASSET_SPECS["concrete_retaining_wall_4m"]["components"])
         self.assertIn("inner bed", build_ahun_roadside_kit.ASSET_SPECS["drainage_channel_4m"]["components"])
+
+    def test_rock_modules_are_closed_and_have_valid_scale(self):
+        for seed, dims in ((41, (3.2, 2.4, 2.1)), (73, (2.0, 1.6, 1.35))):
+            mesh = build_ahun_roadside_kit.build_rock_outcrop(
+                seed=seed, width=dims[0], depth=dims[1], height=dims[2]
+            )
+            self.assertTrue(mesh.is_watertight)
+            self.assertTrue(mesh.is_winding_consistent)
+            self.assertTrue(all(abs(float(mesh.extents[i]) - dims[i]) < dims[i] * 0.35
+                                for i in range(3)))
+
+    def test_rock_assets_remain_unplaced_art_assumptions(self):
+        for key in ("fractured_rock_outcrop_3m", "rock_boulder_2m"):
+            spec = build_ahun_roadside_kit.ASSET_SPECS[key]
+            self.assertEqual(spec["evidence_class"], "art_assumption")
+            self.assertIn("not", spec["description"])
 
     def test_invalid_dimensions_are_rejected(self):
         invalid = {
