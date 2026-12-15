@@ -123,3 +123,8 @@ The roadside kit includes two additional unplaced low-poly rock forms: a fractur
 ## Procedural rock composition pass
 
 The assembled environment adds sparse, seeded rock outcrop and boulder clusters on both sides of the candidate road. Placements are nominally 34–118 m from the candidate centerline, use separated patches and varied scale/orientation, and sample the terrain raster for ground height. These are composition placeholders tagged `art_assumption`, not detections of real rock faces, geology, or roadside objects. Plan and oblique previews include rock markers; the combined GLB contains low-poly rock meshes. Offline tests cover deterministic placement, two-sided distribution, type/provenance and road setback.
+
+
+### Large rock-slope backdrop module
+
+The roadside kit now includes rock_slope_segment_12m, a closed faceted mesh with a broken ridge silhouette. It is a reusable background/composition module for testing mountain-scale framing, not a claim about actual cliff geometry or placement at Ahun. Its 12 × 5 × 6 m nominal envelope is an art assumption. The roadside-kit test suite checks closed topology and approximate dimensions.
