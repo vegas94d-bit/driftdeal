@@ -14,7 +14,7 @@ class TriangleSurface:
         self.cell_keys = np.asarray(data["grid_cell_keys"], dtype=np.int32)
         self.cell_offsets = np.asarray(data["grid_cell_offsets"], dtype=np.int64)
         self.triangle_indices = np.asarray(data["grid_triangle_indices"], dtype=np.int32)
-        self.cell_size_m = 8.0
+        self.cell_size_m = float(data["grid_cell_size_m"])\n        self._cell_lookup = {(int(x), int(y)): i for i, (x, y) in enumerate(self.cell_keys)}
         if self.triangles.ndim != 3 or self.triangles.shape[1:] != (3, 3):
             raise ValueError("triangles must have shape (N, 3, 3)")
         if self.normals.shape != (len(self.triangles), 3):
@@ -31,10 +31,8 @@ class TriangleSurface:
             raise ValueError("surface package contains non-finite values")
 
     def _cell_candidates(self, ix: int, iy: int) -> np.ndarray:
-        key = np.asarray([ix, iy], dtype=np.int32)
-        pos = int(np.searchsorted(self.cell_keys.view([("x", np.int32), ("y", np.int32)]),
-                                  key.view([("x", np.int32), ("y", np.int32)])[0]))
-        if pos >= len(self.cell_keys) or not np.array_equal(self.cell_keys[pos], key):
+        pos = self._cell_lookup.get((ix, iy))
+        if pos is None:
             return np.empty(0, dtype=np.int32)
         return self.triangle_indices[self.cell_offsets[pos]:self.cell_offsets[pos + 1]]
 
