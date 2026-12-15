@@ -162,6 +162,7 @@ def main():
     # profile stable and report where future cut/fill needs better source data.
     shoulder_terrain_diagnostics = {}
     shoulder_station_diagnostics = []
+    shoulder_cut_fill_features = []
     for side, sign in (("left", 1.0), ("right", -1.0)):
         effective_width = float(shoulders[side].metadata["shoulder_width_m"])
         outer_offset = ROAD_WIDTH_M * 0.5 + effective_width
@@ -200,6 +201,23 @@ def main():
                 "implied_crossfall_deg": float(angle),
                 "needs_higher_resolution_or_cut_fill": bool(angle > 25.0 or abs(residual_z) > 0.25),
             })
+            if angle > 25.0 or abs(residual_z) > 0.25:
+                point_east = float(outer_xy[station, 0]) + float(origin[0])
+                point_north = float(outer_xy[station, 1]) + float(origin[1])
+                point_lon, point_lat = terrain_to_geo.transform(point_east, point_north)
+                shoulder_cut_fill_features.append({
+                    "type": "Feature",
+                    "geometry": {"type": "Point", "coordinates": [float(point_lon), float(point_lat)]},
+                    "properties": {
+                        "station": int(station),
+                        "side": side,
+                        "dtm_residual_m": float(residual_z),
+                        "implied_crossfall_deg": float(angle),
+                        "target_outer_elevation_m": float(target_z),
+                        "provisional_outer_elevation_m": float(provisional_outer_z[station]),
+                        "evidence_class": "coarse_dtm_screening_candidate_not_surveyed",
+                    },
+                })
     shoulder_diagnostics_path = OUT / "ahun_shoulder_terrain_diagnostics.json"
     shoulder_diagnostics_path.write_text(json.dumps({
         "source": "GEDTM30 approximately 30 m DTM",
@@ -208,6 +226,12 @@ def main():
         "station_count_per_side": len(centerline),
         "sides": shoulder_terrain_diagnostics,
         "stations": shoulder_station_diagnostics,
+    }, indent=2), encoding="utf-8")
+    shoulder_cut_fill_path = OUT / "ahun_shoulder_cut_fill_candidates.geojson"
+    shoulder_cut_fill_path.write_text(json.dumps({
+        "type": "FeatureCollection",
+        "name": "Ahun coarse-DTM shoulder cut-fill screening candidates",
+        "features": shoulder_cut_fill_features,
     }, indent=2), encoding="utf-8")
     shoulder_scene = trimesh.Scene()
     shoulder_colors = {"left": (104, 101, 91, 255), "right": (104, 101, 91, 255)}
