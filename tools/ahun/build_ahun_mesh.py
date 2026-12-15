@@ -56,6 +56,22 @@ def main():
         )
     elevation_delta = dem_elevation - elevation
     road_elevation = dem_elevation + ROAD_CLEARANCE_M
+    half = ROAD_WIDTH_M / 2
+    left, right = [], []
+    for i in range(len(coords)):
+        if i == 0:
+            dx, dy = x[1] - x[0], y[1] - y[0]
+        elif i == len(coords) - 1:
+            dx, dy = x[i] - x[i - 1], y[i] - y[i - 1]
+        else:
+            dx, dy = x[i + 1] - x[i - 1], y[i + 1] - y[i - 1]
+        length = math.hypot(dx, dy)
+        if length < 1e-7:
+            raise ValueError(f"Degenerate tangent at centerline point {i}")
+        nx, ny = -dy / length, dx / length
+        left.append((x[i] + nx * half, y[i] + ny * half, road_elevation[i]))
+        right.append((x[i] - nx * half, y[i] - ny * half, road_elevation[i]))
+    left, right = np.asarray(left), np.asarray(right)
     centerline = np.column_stack((x, y, road_elevation))
     # First production-oriented profile: constant blockout width, zero banking,
     # subtle crowned cross-section. Per-station width/bank arrays are supported
@@ -79,7 +95,10 @@ def main():
         "source": feature.get("properties", {}).get("source"),
         "source_page": feature.get("properties", {}).get("source_page"),
         "road_width_m": ROAD_WIDTH_M,
-        "road_thickness_m": ROAD_THICKNESS_M,\n        "cross_section_samples": 5,\n        "crown_m": 0.025,\n        "banking": "zero in initial terrain-aligned blockout; per-station bank profile supported",
+        "road_thickness_m": ROAD_THICKNESS_M,
+        "cross_section_samples": 5,
+        "crown_m": 0.025,
+        "banking": "zero in initial terrain-aligned blockout; per-station bank profile supported",
         "elevation_source": "bilinearly sampled GEDTM30 DTM + 0.15 m clearance",
         "coordinate_frame": "EPSG:32637, shared terrain local origin",
         "status": "candidate road slab draped to terrain blockout",
@@ -139,7 +158,8 @@ def main():
         "centerline_points": len(coords), "mesh_vertices": len(mesh.vertices),
         "mesh_faces": len(mesh.faces), "mesh_watertight": bool(mesh.is_watertight),
         "mesh_volume_m3": round(float(mesh.volume), 2),
-        "road_width_m": ROAD_WIDTH_M, "road_thickness_m": ROAD_THICKNESS_M,\n        "cross_section_samples": 5, "crown_m": 0.025, "banking": "zero in initial blockout",
+        "road_width_m": ROAD_WIDTH_M, "road_thickness_m": ROAD_THICKNESS_M,
+        "cross_section_samples": 5, "crown_m": 0.025, "banking": "zero in initial blockout",
         "road_clearance_above_dtm_m": ROAD_CLEARANCE_M,
         "horizontal_length_m": round(float(distance[-1]), 1),
         "gpx_elevation_min_m": float(np.min(elevation)),
