@@ -102,6 +102,8 @@ It exports `generated/ahun_vegetation_kit_blockout.glb`, `generated/ahun_vegetat
 
 ## First assembled environment blockout
 
+The oblique review PNG draws the actual faceted rock-slope and outcrop/boulder meshes as polygon geometry, rather than showing only point markers for their placement. Tree crowns remain simplified markers in this diagnostic view; the GLB contains the full tree meshes. The preview is a technical blockout visualization, not a final lighting/material render.
+
 The CI pipeline also assembles a combined terrain + candidate road + provisional forest scene:
 
     python tools/ahun/build_ahun_scene_blockout.py
