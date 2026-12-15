@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Dense clearance screening of road/shoulder top faces against the exact DTM triangle grid.
+
+This is a geometric consistency diagnostic, not a survey-accuracy or collision test.
+It samples upward-facing mesh triangles at vertices and centroids against the same
+piecewise-planar triangulation used by build_ahun_terrain.py.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+import rasterio
+import trimesh
+from pyproj import Transformer
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "locations/ahun/generated"
+RASTER = OUT / "ahun_terrain_crop.tif"
+TERRAIN_REPORT = OUT / "ahun_terrain_report.json"
+MESHES = {
+    "road": OUT / "ahun_road_blockout.glb",
+    "shoulder": OUT / "ahun_shoulder_blockout.glb",
+}
+REPORT = OUT / "ahun_surface_clearance_report.json"
+NEGATIVE_TOLERANCE_M = -0.01
+
+
+def sample_piecewise_triangles(z: np.ndarray, rows: np.ndarray, cols: np.ndarray):
+    """Sample a regular raster triangulated as (a,d,b) and (b,d,e) per cell."""
+    rows = np.asarray(rows, dtype=float)
+    cols = np.asarray(cols, dtype=float)
+    valid = ((rows >= 0) & (cols >= 0) &
+             (rows < z.shape[0] - 1) & (cols < z.shape[1] - 1))
+    out = np.full(rows.shape, np.nan, dtype=float)
+    if not np.any(valid):
+        return out, valid
+    rv, cv = rows[valid], cols[valid]
+    r0, c0 = np.floor(rv).astype(int), np.floor(cv).astype(int)
+    fr, fc = rv - r0, cv - c0
+    a = z[r0, c0]
+    b = z[r0, c0 + 1]
+    d = z[r0 + 1, c0]
+    e = z[r0 + 1, c0 + 1]
+    first = fr + fc <= 1.0
+    values = np.empty_like(fr)
+    values[first] = a[first] + fr[first] * (d[first] - a[first]) + fc[first] * (b[first] - a[first])
+    values[~first] = (
+        e[~first] + (1.0 - fr[~first]) * (b[~first] - e[~first]) +
+        (1.0 - fc[~first]) * (d[~first] - e[~first])
+    )
+    out[valid] = values
+    return out, valid
+
+
+def load_meshes(path: Path):
+    loaded = trimesh.load(path, force="scene", process=False)
+    if isinstance(loaded, trimesh.Trimesh):
+        return [loaded]
+    return [g for g in loaded.geometry.values() if isinstance(g, trimesh.Trimesh)]
+
+
+def mesh_top_samples(mesh: trimesh.Trimesh):
+    if len(mesh.faces) == 0:
+        return np.empty((0, 3), dtype=float)
+    normals = mesh.face_normals
+    top_faces = mesh.faces[normals[:, 2] > 0.5]
+    if len(top_faces) == 0:
+        return np.empty((0, 3), dtype=float)
+    triangles = mesh.vertices[top_faces]
+    return np.vstack((triangles.reshape(-1, 3), triangles.mean(axis=1)))
+
+
+def main():
+    if not RASTER.exists() or not TERRAIN_REPORT.exists():
+        raise FileNotFoundError("Build the terrain and road meshes before clearance screening")
+    terrain_report = json.loads(TERRAIN_REPORT.read_text(encoding="utf-8"))
+    origin = terrain_report["local_origin_utm_m"]
+    to_geo = Transformer.from_crs("EPSG:32637", "EPSG:4326", always_xy=True)
+    results = {}
+    with rasterio.open(RASTER) as ds:
+        z = ds.read(1).astype(float)
+        inv = ~ds.transform
+        for label, path in MESHES.items():
+            if not path.exists():
+                raise FileNotFoundError(path)
+            samples = []
+            for mesh in load_meshes(path):
+                samples.append(mesh_top_samples(mesh))
+            samples = [s for s in samples if len(s)]
+            if not samples:
+                results[label] = {"status": "no_upward_faces_found"}
+                continue
+            points = np.vstack(samples)
+            east = points[:, 0] + float(origin[0])
+            north = points[:, 1] + float(origin[1])
+            lon, lat = to_geo.transform(east, north)
+            pixels = [inv * (float(x), float(y)) for x, y in zip(lon, lat)]
+            cols = np.asarray([p[0] - 0.5 for p in pixels])
+            rows = np.asarray([p[1] - 0.5 for p in pixels])
+            ground, valid = sample_piecewise_triangles(z, rows, cols)
+            if not np.any(valid):
+                results[label] = {"status": "all_samples_outside_terrain_grid"}
+                continue
+            clearance = points[valid, 2] - ground[valid]
+            results[label] = {
+                "status": "sampled",
+                "sample_count": int(len(clearance)),
+                "invalid_outside_grid": int((~valid).sum()),
+                "clearance_min_m": float(np.min(clearance)),
+                "clearance_p01_m": float(np.percentile(clearance, 1)),
+                "clearance_p05_m": float(np.percentile(clearance, 5)),
+                "clearance_median_m": float(np.median(clearance)),
+                "clearance_p95_m": float(np.percentile(clearance, 95)),
+                "clearance_max_m": float(np.max(clearance)),
+                "samples_below_minus_1cm": int(np.count_nonzero(clearance < NEGATIVE_TOLERANCE_M)),
+                "samples_below_zero": int(np.count_nonzero(clearance < 0.0)),
+                "method": "upward-facing triangle vertices and centroids vs exact piecewise-planar DTM cell triangulation",
+            }
+    report = {
+        "status": "dense_surface_clearance_screening",
+        "terrain_source": "same GEDTM30 raster and triangle topology used for terrain GLB",
+        "negative_tolerance_m": NEGATIVE_TOLERANCE_M,
+        "results": results,
+        "limitations": [
+            "Sampling is dense at upward-facing triangle vertices and centroids, not a complete triangle-triangle intersection proof.",
+            "The terrain itself remains a coarse approximately 30 m DTM blockout.",
+            "A positive clearance result does not establish survey accuracy or engine collision correctness.",
+            "Road and shoulder geometry are not modified by this diagnostic.",
+        ],
+    }
+    REPORT.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()
