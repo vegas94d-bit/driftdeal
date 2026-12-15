@@ -27,9 +27,10 @@ def inspect_dem(path: str | Path) -> dict[str, Any]:
             raise ValueError("DEM has no CRS; refusing to guess its coordinate system")
         if not ds.crs.is_projected:
             raise ValueError("DEM CRS must be projected; geographic degree pixels are not accepted")
-        units = [axis.unit_name.lower() for axis in ds.crs.axis_info if axis.unit_name]
-        if not units or not all(unit in ("metre", "meter", "metres", "meters") for unit in units[:2]):
-            raise ValueError(f"DEM CRS must use metres; reported axis units: {units}")
+        unit = (ds.crs.linear_units or "").lower()
+        units = [unit] if unit else []
+        if unit not in ("metre", "meter", "metres", "meters"):
+            raise ValueError(f"DEM CRS must use metres; reported linear unit: {unit or 'unknown'}")
         pixel_x = float(np.hypot(ds.transform.a, ds.transform.d))
         pixel_y = float(np.hypot(ds.transform.b, ds.transform.e))
         gsd = max(pixel_x, pixel_y)
