@@ -100,6 +100,14 @@ def _tree_mesh(kind: str, height: float, seed: int) -> trimesh.Trimesh:
     return trimesh.util.concatenate(parts)
 
 
+def _mesh_face_polygons(meshes: list[trimesh.Trimesh]) -> np.ndarray:
+    """Return actual triangular faces for the oblique geometry preview."""
+    polygons = [mesh.vertices[mesh.faces] for mesh in meshes if len(mesh.faces)]
+    if not polygons:
+        return np.empty((0, 3, 3), dtype=float)
+    return np.concatenate(polygons, axis=0)
+
+
 def _load_mesh(path: Path) -> trimesh.Trimesh:
     loaded = trimesh.load(path, force="scene")
     if isinstance(loaded, trimesh.Scene):
@@ -410,10 +418,10 @@ def main() -> None:
         )
     def add_faceted_meshes(meshes, color, label, alpha=.92):
         # Render actual low-poly faces in the review image, not just placement markers.
-        polygons = [mesh.vertices[mesh.faces] for mesh in meshes if len(mesh.faces)]
-        if polygons:
+        polygons = _mesh_face_polygons(meshes)
+        if len(polygons):
             collection = Poly3DCollection(
-                np.concatenate(polygons, axis=0),
+                polygons,
                 facecolors=color, edgecolors="#494841",
                 linewidths=.10, alpha=alpha
             )
