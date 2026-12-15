@@ -46,7 +46,7 @@ class AhunPackageTests(unittest.TestCase):
                         "properties": {},
                         "geometry": {"type": "LineString", "coordinates": [[0, 0], [1, 1]]},
                     }],
-                }).encode(),
+                }).encode()
             ),
         }
         with zipfile.ZipFile(path, "w") as archive:
