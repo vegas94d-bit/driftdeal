@@ -147,6 +147,23 @@ def main():
         raw_crossfall_deg[station] = math.degrees(math.atan(float(slope)))
         bank_profile[station] = math.radians(float(np.clip(raw_crossfall_deg[station], -12.0, 12.0)))
 
+    station_chainage_m = np.r_[
+        0.0,
+        np.cumsum(np.linalg.norm(np.diff(centerline[:, :2], axis=0), axis=1))
+    ]
+    banking_clamp_stations = [
+        {
+            "station_index": int(i),
+            "chainage_m": float(station_chainage_m[i]),
+            "local_x_m": float(centerline[i, 0]),
+            "local_y_m": float(centerline[i, 1]),
+            "raw_dtm_crossfall_deg": float(raw_crossfall_deg[i]),
+            "applied_bank_deg": float(np.rad2deg(bank_profile[i])),
+            "excess_over_clamp_deg": float(abs(raw_crossfall_deg[i]) - 12.0),
+        }
+        for i in np.flatnonzero(np.abs(raw_crossfall_deg) > 12.0)
+    ]
+
     mesh = build_road_surface_mesh(
         centerline,
         width_m=ROAD_WIDTH_M,
@@ -173,6 +190,7 @@ def main():
         "banking_profile_deg_min": float(np.min(np.rad2deg(bank_profile))),
         "banking_profile_deg_max": float(np.max(np.rad2deg(bank_profile))),
         "crossfall_over_clamp_station_count": int(np.count_nonzero(np.abs(raw_crossfall_deg) > 12.0)),
+        "banking_clamp_stations": banking_clamp_stations,
         "source_centerline_points": len(source_centerline),
         "generated_centerline_points": len(centerline),
         "max_station_spacing_m": ROAD_MAX_STATION_SPACING_M,
@@ -420,6 +438,7 @@ def main():
         "banking_profile_deg_min": float(np.min(np.rad2deg(bank_profile))),
         "banking_profile_deg_max": float(np.max(np.rad2deg(bank_profile))),
         "crossfall_over_clamp_station_count": int(np.count_nonzero(np.abs(raw_crossfall_deg) > 12.0)),
+        "banking_clamp_stations": banking_clamp_stations,
         "road_clearance_above_dtm_m": ROAD_CLEARANCE_M,
         "horizontal_length_m": round(float(distance[-1]), 1),
         "gpx_elevation_min_m": float(np.min(elevation)),
