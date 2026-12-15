@@ -66,20 +66,43 @@ def _segments_intersect_2d(a, b, c, d, eps=1e-9) -> bool:
 
 
 def _first_self_intersection(points: np.ndarray, closed: bool = False):
-    """Return indices of the first non-adjacent crossing in a polyline."""
-    segment_count = len(points) if closed else len(points) - 1
-    for i in range(segment_count):
-        a, b = points[i], points[(i + 1) % len(points)]
-        for j in range(i + 1, segment_count):
-            # Adjacent segments share a legitimate endpoint, including the
-            # first/last pair when the boundary is a closed polygon.
-            if j == i or j == i + 1 or (closed and i == 0 and j == segment_count - 1):
-                continue
-            c, d = points[j], points[(j + 1) % len(points)]
-            if _segments_intersect_2d(a, b, c, d):
-                return i, j
-    return None
+    """Return the first non-adjacent crossing using an X-axis sweep.
 
+    Bounding boxes reject distant segment pairs before the exact orientation
+    test. Candidate pairs are sorted by original indices to preserve the
+    deterministic first-crossing result of the former nested-loop check.
+    """
+    segment_count = len(points) if closed else len(points) - 1
+    if segment_count < 2:
+        return None
+    starts = points
+    ends = np.roll(points, -1, axis=0) if closed else points[1:]
+    min_x = np.minimum(starts[:segment_count, 0], ends[:segment_count, 0])
+    max_x = np.maximum(starts[:segment_count, 0], ends[:segment_count, 0])
+    min_y = np.minimum(starts[:segment_count, 1], ends[:segment_count, 1])
+    max_y = np.maximum(starts[:segment_count, 1], ends[:segment_count, 1])
+
+    order = sorted(range(segment_count), key=lambda idx: (min_x[idx], idx))
+    active: list[int] = []
+    candidates = []
+    for current in order:
+        low_x = min_x[current] - 1e-9
+        active = [idx for idx in active if max_x[idx] >= low_x]
+        for other in active:
+            if max_y[other] < min_y[current] - 1e-9 or max_y[current] < min_y[other] - 1e-9:
+                continue
+            i, j = (other, current) if other < current else (current, other)
+            if j == i + 1 or (closed and i == 0 and j == segment_count - 1):
+                continue
+            candidates.append((i, j))
+        active.append(current)
+
+    for i, j in sorted(candidates):
+        a, b = points[i], points[(i + 1) % len(points)]
+        c, d = points[j], points[(j + 1) % len(points)]
+        if _segments_intersect_2d(a, b, c, d):
+            return i, j
+    return None
 
 def build_roadside_shoulder_meshes(
     centerline,
