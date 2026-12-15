@@ -28,6 +28,7 @@ TERRAIN_REPORT = OUT / "ahun_terrain_report.json"
 ROUTE = OUT / "route.geojson"
 SCENE_GLB = OUT / "ahun_environment_blockout.glb"
 PREVIEW = OUT / "ahun_environment_preview.png"
+PREVIEW_3D = OUT / "ahun_environment_3d_preview.png"
 REPORT = OUT / "ahun_environment_report.json"
 SEED = 20261215
 TREE_SPACING_M = 38.0
@@ -229,14 +230,55 @@ def main() -> None:
     fig.savefig(PREVIEW, bbox_inches="tight")
     plt.close(fig)
 
+    # A second, oblique review image makes the relationship between the DTM,
+    # candidate road and tree scale visible without pretending to be a final render.
+    fig3 = plt.figure(figsize=(13, 8), dpi=150)
+    ax3 = fig3.add_subplot(111, projection="3d")
+    stride = 2
+    ax3.plot_surface(
+        (np.asarray(grid_e)-origin[0])[::stride, ::stride],
+        (np.asarray(grid_n)-origin[1])[::stride, ::stride],
+        dem[::stride, ::stride],
+        cmap="terrain", linewidth=0, antialiased=True, alpha=.58
+    )
+    route_z = []
+    with rasterio.open(RASTER) as ds:
+        inv = ~ds.transform
+        for point in coords:
+            col, row = inv * (float(point[0]), float(point[1]))
+            ci = int(np.clip(round(col-.5), 0, ds.width-1))
+            ri = int(np.clip(round(row-.5), 0, ds.height-1))
+            route_z.append(float(dem[ri, ci]) + 2.0)
+    ax3.plot(rx, ry, route_z, color="#292d31", linewidth=2.0, label="candidate road (display lift)")
+    valid = [p for p in placements if "z_m" in p]
+    if valid:
+        ax3.scatter(
+            [p["x_utm"]-origin[0] for p in valid],
+            [p["y_utm"]-origin[1] for p in valid],
+            [p["z_m"] + p["height_m"]*.48 for p in valid],
+            c=["#466447" if p["kind"] == "conifer" else "#87936c" for p in valid],
+            s=[max(5, p["height_m"]*1.3) for p in valid],
+            alpha=.88, depthshade=True, label="provisional tree crowns"
+        )
+    ax3.set_title("BIG AKHUN — ENVIRONMENT BLOCKOUT / OBLIQUE REVIEW")
+    ax3.set_xlabel("Local east (m)")
+    ax3.set_ylabel("Local north (m)")
+    ax3.set_zlabel("Elevation (m)")
+    ax3.view_init(elev=43, azim=-61)
+    ax3.set_box_aspect((float(np.ptp(grid_e)), float(np.ptp(grid_n)), max(float(np.ptp(dem)), 1.0)))
+    ax3.legend(loc="upper left")
+    fig3.tight_layout()
+    fig3.savefig(PREVIEW_3D, bbox_inches="tight")
+    plt.close(fig3)
+
     report = {
         "status": "first assembled environment blockout",
         "glb": SCENE_GLB.name, "glb_bytes": SCENE_GLB.stat().st_size,
-        "preview": PREVIEW.name, "preview_bytes": PREVIEW.stat().st_size,
+        "preview": PREVIEW.name, "preview_bytes": PREVIEW.stat().st_size,\n        "preview_3d": PREVIEW_3D.name, "preview_3d_bytes": PREVIEW_3D.stat().st_size,
         "coordinate_frame": "EPSG:32637 local origin shared with terrain and road",
         "terrain_source": "GEDTM30 filtered DTM, approximately 30 m source spacing",
         "road_source": "published quaeldich GPX candidate; not yet final route survey",
-        "tree_count": len(trees), "tree_seed": SEED,
+        "tree_count": len(trees), "tree_placement_candidates": len(placements), "tree_seed": SEED,
         "tree_placement": "procedural corridor scatter, 16–145 m from candidate centerline",
         "tree_evidence_class": "art_assumption",
         "limitations": [
