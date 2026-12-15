@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from build_ahun_scene_blockout import generate_tree_placements, generate_rock_placements, generate_slope_placements, _tree_mesh
+from build_ahun_scene_blockout import generate_tree_placements, generate_rock_placements, generate_slope_placements, _tree_mesh, _mesh_face_polygons
 
 
 class ScenePlacementTests(unittest.TestCase):
@@ -73,6 +73,13 @@ class ScenePlacementTests(unittest.TestCase):
                 self.assertAlmostEqual(b - a, 10.5, delta=0.2)
             offsets = [item["road_offset_m"] for item in patch]
             self.assertLess(max(offsets) - min(offsets), 4.1)
+
+    def test_preview_face_extraction_uses_real_mesh_triangles(self):
+        box = trimesh.creation.box(extents=(2.0, 3.0, 4.0))
+        faces = _mesh_face_polygons([box])
+        self.assertEqual(faces.shape, (len(box.faces), 3, 3))
+        np.testing.assert_allclose(faces[0], box.vertices[box.faces[0]])
+        self.assertEqual(_mesh_face_polygons([]).shape, (0, 3, 3))
 
     def test_tree_meshes_have_valid_height_and_closed_geometry(self):
         for kind, height in (("conifer", 9.0), ("broadleaf", 6.5)):
