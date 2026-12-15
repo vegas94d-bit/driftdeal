@@ -22,7 +22,7 @@ Status: engine-neutral generator integrated into the Ahun blockout. Initial nume
 - odd number of cross-section samples;
 - optional adaptive subdivision of long centerline segments, preserving endpoints and the original polyline.
 
-The generator validates finite inputs, non-zero consecutive plan-view segments, station tangents, width limits, bank limits, closed topology and plan-view footprint self-intersection. Adaptive subdivision is now used by the Ahun blockout at a maximum 12 m station spacing; inserted points are linearly interpolated in XYZ, so the source route is densified but not smoothed or displaced. The footprint test includes both road edges and the end caps, so a tight hairpin cannot silently fold one carriageway edge through the other. The same source parameters can later feed an Unreal spline/mesh component or another runtime implementation.
+The generator validates finite inputs, non-zero consecutive plan-view segments, station tangents, width limits, bank limits, closed topology, plan-view footprint self-intersection and non-degenerate triangle area. It also records a dimensionless triangle aspect indicator for mesh diagnostics. Adaptive subdivision is now used by the Ahun blockout at a maximum 12 m station spacing; inserted points are linearly interpolated in XYZ, so the source route is densified but not smoothed or displaced. The footprint test includes both road edges and the end caps, so a tight hairpin cannot silently fold one carriageway edge through the other. The same source parameters can later feed an Unreal spline/mesh component or another runtime implementation.
 
 ## Current Ahun integration
 
