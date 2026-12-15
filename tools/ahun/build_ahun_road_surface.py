@@ -202,6 +202,28 @@ def build_road_surface_mesh(
         mesh.invert()
     if not mesh.is_watertight:
         raise ValueError("generated road surface is not watertight")
+    triangles = mesh.vertices[mesh.faces]
+    twice_area = np.linalg.norm(
+        np.cross(triangles[:, 1] - triangles[:, 0],
+                 triangles[:, 2] - triangles[:, 0]), axis=1
+    )
+    triangle_areas = twice_area * 0.5
+    if not np.isfinite(triangle_areas).all() or np.any(triangle_areas <= 1e-10):
+        bad = int(np.flatnonzero(~np.isfinite(triangle_areas) | (triangle_areas <= 1e-10))[0])
+        raise ValueError(f"road mesh contains a degenerate triangle at face {bad}")
+    edges = np.stack((
+        np.linalg.norm(triangles[:, 1] - triangles[:, 0], axis=1),
+        np.linalg.norm(triangles[:, 2] - triangles[:, 1], axis=1),
+        np.linalg.norm(triangles[:, 0] - triangles[:, 2], axis=1),
+    ), axis=1)
+    # Dimensionless quality indicator: 1 is equilateral; larger is skinnier.
+    quality = edges.max(axis=1) ** 2 / (4.0 * np.sqrt(3.0) * triangle_areas)
+    if not np.isfinite(quality).all():
+        raise ValueError("road mesh triangle quality contains non-finite values")
+    mesh.metadata.update({
+        "minimum_triangle_area_m2": float(triangle_areas.min()),
+        "maximum_triangle_aspect_indicator": float(quality.max()),
+    })
     mesh.metadata.update({
         "geometry_role": "procedural_road_surface",
         "cross_samples": cross_samples,
