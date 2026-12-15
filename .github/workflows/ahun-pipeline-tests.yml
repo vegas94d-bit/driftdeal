@@ -79,6 +79,7 @@ jobs:
             locations/ahun/generated/ahun_elevation_profile.png
             locations/ahun/generated/mesh_report.json
             locations/ahun/generated/ahun_shoulder_terrain_diagnostics.json
+            locations/ahun/generated/ahun_shoulder_cut_fill_candidates.geojson
             locations/ahun/generated/ahun_terrain_blockout.glb
             locations/ahun/generated/ahun_terrain_crop.tif
             locations/ahun/generated/ahun_terrain_preview.png
