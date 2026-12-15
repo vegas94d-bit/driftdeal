@@ -47,6 +47,12 @@ ASSET_SPECS = {
         "dimensions_m": [3.2, 2.4, 2.1],
         "components": ["single closed irregular low-poly rock mass", "fractured planes", "weathered silhouette"],
     },
+    "rock_slope_segment_12m": {
+        "evidence_class": "art_assumption",
+        "description": "Large faceted rock-slope backdrop module; not a mapped cliff.",
+        "dimensions_m": [12.0, 5.0, 6.0],
+        "components": ["irregular ridge profile", "faceted front and rear", "closed end caps"],
+    },
     "rock_boulder_2m": {
         "evidence_class": "art_assumption",
         "description": "Standalone angular boulder proxy for art direction review; no real placement implied.",
@@ -78,6 +84,40 @@ def build_rock_outcrop(seed: int = 1, width: float = 3.2,
     mesh.visual.face_colors = [105, 101, 91, 255]
     return mesh
 
+
+def build_rock_slope_segment(seed: int = 1, length: float = 12.0, depth: float = 5.0, height: float = 6.0):
+    """Build a closed faceted rock-slope backdrop with an irregular ridge."""
+    import numpy as np
+    import trimesh
+    if min(length, depth, height) <= 0:
+        raise ValueError("Slope dimensions must be positive")
+    rng = np.random.default_rng(seed)
+    count = 8
+    xs = np.linspace(-length / 2, length / 2, count)
+    top = height * rng.uniform(0.68, 1.0, size=count)
+    top[0] *= 0.72
+    top[-1] *= 0.76
+    vertices = []
+    for y in (-depth / 2, depth / 2):
+        for x, z in zip(xs, top):
+            vertices.extend([(x, y, 0.0), (x + rng.uniform(-0.16, 0.16), y, z)])
+    faces = []
+    per_side = count * 2
+    for side in range(2):
+        base = side * per_side
+        for i in range(count - 1):
+            a, b = base + 2*i, base + 2*(i+1)
+            faces.extend([(a, b, b+1), (a, b+1, a+1)])
+    for i in range(count - 1):
+        f0, f1 = 2*i, 2*(i+1)
+        b0, b1 = per_side + 2*i, per_side + 2*(i+1)
+        faces.extend([(f0, b0, b1), (f0, b1, f1)])
+        faces.extend([(f0+1, b1+1, b0+1), (f0+1, f1+1, b1+1)])
+    for front, back in ((0, per_side), (2*(count-1), per_side+2*(count-1))):
+        faces.extend([(front, front+1, back+1), (front, back+1, back)])
+    mesh = trimesh.Trimesh(vertices=np.asarray(vertices), faces=np.asarray(faces), process=True)
+    mesh.visual.face_colors = [105, 101, 91, 255]
+    return mesh
 
 def validate_asset_specs(specs: dict = ASSET_SPECS) -> bool:
     """Validate that every provisional asset has positive dimensions and provenance."""
@@ -162,6 +202,9 @@ def main() -> None:
     boulder = build_rock_outcrop(seed=73, width=2.0, depth=1.6, height=1.35)
     boulder.apply_translation([33.0, 0.0, 0.0])
     scene.add_geometry(boulder, node_name="rock_boulder_2m", geom_name="rock_boulder_2m")
+    slope = build_rock_slope_segment(seed=109)
+    slope.apply_translation([43.0, 0.0, 0.0])
+    scene.add_geometry(slope, node_name="rock_slope_segment_12m", geom_name="rock_slope_segment_12m")
 
     # 4) Open U-channel with an inset darker bed.
     x0 = 21.0
@@ -199,10 +242,10 @@ def main() -> None:
             faces, facecolors=face_color,
             edgecolors=(0.16, 0.16, 0.16, 0.35), linewidths=0.25
         ))
-    ax.set_xlim(-2.5, 35.0)
+    ax.set_xlim(-2.5, 51.0)
     ax.set_ylim(-1.5, 1.5)
-    ax.set_zlim(0, 1.7)
-    ax.set_box_aspect((38, 3, 2))
+    ax.set_zlim(0, 6.5)
+    ax.set_box_aspect((54, 6, 7))
     ax.view_init(elev=24, azim=-58)
     ax.set_xlabel("Kit display axis (m)")
     ax.set_ylabel("Depth (m)")
