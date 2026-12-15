@@ -74,6 +74,18 @@ def load_meshes(path: Path):
     return meshes
 
 
+def attribute_generated_stations(points_xy, profile_xy):
+    """Return nearest generated station indices and distances for XY samples."""
+    points = np.asarray(points_xy, dtype=float)
+    profile = np.asarray(profile_xy, dtype=float)
+    if points.ndim != 2 or points.shape[1] != 2 or not np.isfinite(points).all():
+        raise ValueError("points_xy must be a finite Nx2 array")
+    if profile.ndim != 2 or profile.shape[1] != 2 or len(profile) < 2 or not np.isfinite(profile).all():
+        raise ValueError("profile_xy must be a finite Mx2 array with at least two stations")
+    distances, indices = cKDTree(profile).query(points, k=1)
+    return np.asarray(distances, dtype=float), np.asarray(indices, dtype=int)
+
+
 def mesh_top_samples(mesh: trimesh.Trimesh):
     if len(mesh.faces) == 0:
         return np.empty((0, 3), dtype=float)
@@ -114,7 +126,8 @@ def main():
     )
     if len(profile_xy) < 2:
         raise ValueError("Road station profile must contain at least two stations")
-    profile_tree = cKDTree(profile_xy)
+    if not np.isfinite(profile_xy).all():
+        raise ValueError("Road station profile contains non-finite coordinates")
     to_geo = Transformer.from_crs("EPSG:32637", "EPSG:4326", always_xy=True)
     results = {}
     with rasterio.open(RASTER) as ds:
@@ -153,8 +166,8 @@ def main():
             worst_indices = np.argsort(clearance)[:worst_count]
             worst_points = valid_points[worst_indices]
             _, nearest_stations = route_tree.query(worst_points[:, :2], k=1)
-            profile_distances, nearest_profile_stations = profile_tree.query(
-                worst_points[:, :2], k=1
+            profile_distances, nearest_profile_stations = attribute_generated_stations(
+                worst_points[:, :2], profile_xy
             )
             worst_geo_x, worst_geo_y = to_geo.transform(
                 worst_points[:, 0] + float(origin[0]),
