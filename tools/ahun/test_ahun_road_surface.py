@@ -47,6 +47,10 @@ class RoadSurfaceMeshTests(unittest.TestCase):
         top = mesh.vertices[:len(self.path) * 5].reshape(len(self.path), 5, 3)
         np.testing.assert_allclose(top[:, 2, 2], self.path[:, 2], atol=1e-8)
 
+    def test_closed_footprint_check_does_not_flag_normal_open_road(self):
+        mesh = build_road_surface_mesh(self.path, width_m=6.0, crown_m=0.0)
+        self.assertTrue(mesh.is_watertight)
+
     def test_rejects_inner_edge_fold_on_tight_hairpin(self):
         hairpin = np.array([
             [0.0, 0.0, 0.0],
