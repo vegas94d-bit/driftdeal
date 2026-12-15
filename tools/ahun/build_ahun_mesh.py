@@ -153,10 +153,66 @@ def main():
         shoulder_width_m=SHOULDER_WIDTH_M,
         outer_drop_m=SHOULDER_OUTER_DROP_M,
         thickness_m=SHOULDER_THICKNESS_M,
-        outer_elevation_sampler=sample_outer_terrain,
     )
     left_shoulder_outer = left[:, :2] + lateral * shoulders["left"].metadata["shoulder_width_m"]
     right_shoulder_outer = right[:, :2] - lateral * shoulders["right"].metadata["shoulder_width_m"]
+
+    # The 30 m DTM is used here as a mismatch diagnostic only. It is too coarse
+    # to drive metre-scale shoulder grades reliably; keep the blockout shoulder
+    # profile stable and report where future cut/fill needs better source data.
+    shoulder_terrain_diagnostics = {}
+    shoulder_station_diagnostics = []
+    for side, sign in (("left", 1.0), ("right", -1.0)):
+        effective_width = float(shoulders[side].metadata["shoulder_width_m"])
+        outer_offset = ROAD_WIDTH_M * 0.5 + effective_width
+        outer_xy = centerline[:, :2] + np.column_stack((
+            -np.gradient(centerline[:, 1], centerline[:, 0] + np.linspace(0, 1e-9, len(centerline))),
+            np.gradient(centerline[:, 0], centerline[:, 1] + np.linspace(0, 1e-9, len(centerline))),
+        )) * 0.0
+        # Recompute stable plan-view normals from adjacent centerline stations.
+        delta = np.empty((len(centerline), 2), dtype=float)
+        delta[0] = centerline[1, :2] - centerline[0, :2]
+        delta[-1] = centerline[-1, :2] - centerline[-2, :2]
+        delta[1:-1] = centerline[2:, :2] - centerline[:-2, :2]
+        lengths = np.linalg.norm(delta, axis=1)
+        if np.any(lengths < 1e-7):
+            raise ValueError("Degenerate centerline tangent while diagnosing shoulder terrain")
+        normals = np.column_stack((-delta[:, 1] / lengths, delta[:, 0] / lengths))
+        outer_xy = centerline[:, :2] + normals * (sign * outer_offset)
+        target_outer_z = sample_outer_terrain(outer_xy)
+        provisional_outer_z = centerline[:, 2] - SHOULDER_OUTER_DROP_M
+        residual = target_outer_z - provisional_outer_z
+        demand = np.degrees(np.arctan2(np.abs(target_outer_z - centerline[:, 2]), effective_width))
+        shoulder_terrain_diagnostics[side] = {
+            "effective_width_m": effective_width,
+            "target_outer_elevation_min_m": float(np.min(target_outer_z)),
+            "target_outer_elevation_max_m": float(np.max(target_outer_z)),
+            "provisional_to_dtm_residual_mean_abs_m": float(np.mean(np.abs(residual))),
+            "provisional_to_dtm_residual_p95_abs_m": float(np.percentile(np.abs(residual), 95)),
+            "provisional_to_dtm_residual_max_abs_m": float(np.max(np.abs(residual))),
+            "maximum_dtm_implied_crossfall_deg": float(np.max(demand)),
+            "stations_over_25deg": int(np.count_nonzero(demand > 25.0)),
+            "terrain_usage": "diagnostic_only_coarse_30m_DTM",
+        }
+        for station, (target_z, residual_z, angle) in enumerate(zip(target_outer_z, residual, demand)):
+            shoulder_station_diagnostics.append({
+                "station": station,
+                "side": side,
+                "target_outer_elevation_m": float(target_z),
+                "provisional_outer_elevation_m": float(provisional_outer_z[station]),
+                "dtm_residual_m": float(residual_z),
+                "implied_crossfall_deg": float(angle),
+                "needs_higher_resolution_or_cut_fill": bool(angle > 25.0 or abs(residual_z) > 0.25),
+            })
+    shoulder_diagnostics_path = OUT / "ahun_shoulder_terrain_diagnostics.json"
+    shoulder_diagnostics_path.write_text(json.dumps({
+        "source": "GEDTM30 approximately 30 m DTM",
+        "status": "diagnostic_only_not_used_to_deform_shoulder_geometry",
+        "road_clearance_m": ROAD_CLEARANCE_M,
+        "station_count_per_side": len(centerline),
+        "sides": shoulder_terrain_diagnostics,
+        "stations": shoulder_station_diagnostics,
+    }, indent=2), encoding="utf-8")
     shoulder_scene = trimesh.Scene()
     shoulder_colors = {"left": (104, 101, 91, 255), "right": (104, 101, 91, 255)}
     for side, shoulder in shoulders.items():
@@ -239,7 +295,7 @@ def main():
         "shoulder_thickness_m": SHOULDER_THICKNESS_M,
         "shoulder_meshes_watertight": {side: bool(value.is_watertight) for side, value in shoulders.items()},
         "shoulder_dimensions_status": "art_blockout_assumption",
-        "shoulder_terrain_conformed": {side: bool(value.metadata["terrain_conformed"]) for side, value in shoulders.items()},
+        "shoulder_terrain_conformed": False,\n        "shoulder_terrain_diagnostics": shoulder_diagnostics_path.name,\n        "shoulder_terrain_maximum_dtm_implied_crossfall_deg": {side: value["maximum_dtm_implied_crossfall_deg"] for side, value in shoulder_terrain_diagnostics.items()},\n        "shoulder_terrain_stations_over_25deg": {side: value["stations_over_25deg"] for side, value in shoulder_terrain_diagnostics.items()},
         "shoulder_maximum_crossfall_deg": {side: value.metadata["maximum_crossfall_deg"] for side, value in shoulders.items()},
         "cross_section_samples": 5, "crown_m": 0.025, "banking": "zero in initial blockout",
         "road_clearance_above_dtm_m": ROAD_CLEARANCE_M,
