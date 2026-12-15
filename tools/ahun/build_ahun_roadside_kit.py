@@ -41,7 +41,42 @@ ASSET_SPECS = {
         "dimensions_m": [4.0, 0.55, 0.32],
         "components": ["channel base", "left side", "right side", "inner bed"],
     },
+    "fractured_rock_outcrop_3m": {
+        "evidence_class": "art_assumption",
+        "description": "Faceted fractured rock mass for optional cut-slope composition; not a detected Ahun feature.",
+        "dimensions_m": [3.2, 2.4, 2.1],
+        "components": ["single closed irregular low-poly rock mass", "fractured planes", "weathered silhouette"],
+    },
+    "rock_boulder_2m": {
+        "evidence_class": "art_assumption",
+        "description": "Standalone angular boulder proxy for art direction review; no real placement implied.",
+        "dimensions_m": [2.0, 1.6, 1.35],
+        "components": ["single closed irregular low-poly boulder"],
+    },
 }
+
+
+def build_rock_outcrop(seed: int = 1, width: float = 3.2,
+                       depth: float = 2.4, height: float = 2.1):
+    """Create a closed, fractured low-poly rock mass for art-kit review."""
+    import numpy as np
+    import trimesh
+
+    if min(width, depth, height) <= 0:
+        raise ValueError("Rock dimensions must be positive")
+    rng = np.random.default_rng(seed)
+    mesh = trimesh.creation.icosphere(subdivisions=2, radius=1.0)
+    vertices = mesh.vertices.copy()
+    direction = vertices / np.maximum(np.linalg.norm(vertices, axis=1)[:, None], 1e-8)
+    noise = rng.uniform(0.84, 1.16, size=len(vertices))
+    vertices = direction * noise[:, None]
+    vertices *= np.array([width / 2, depth / 2, height / 2])
+    # Flatten the base slightly while retaining a closed mesh.
+    vertices[:, 2] = np.maximum(vertices[:, 2], -height * 0.39)
+    mesh.vertices = vertices
+    mesh.apply_translation((0.0, 0.0, height * 0.39))
+    mesh.visual.face_colors = [105, 101, 91, 255]
+    return mesh
 
 
 def validate_asset_specs(specs: dict = ASSET_SPECS) -> bool:
@@ -120,6 +155,14 @@ def main() -> None:
                     [width, 0.52, height], [x + width / 2, 0.0, z],
                     palette["stone"])
 
+    # 5) Fractured rock outcrop and separate boulder review modules.
+    rock = build_rock_outcrop(seed=41, width=3.2, depth=2.4, height=2.1)
+    rock.apply_translation([28.0, 0.0, 0.0])
+    scene.add_geometry(rock, node_name="fractured_rock_outcrop_3m", geom_name="fractured_rock_outcrop_3m")
+    boulder = build_rock_outcrop(seed=73, width=2.0, depth=1.6, height=1.35)
+    boulder.apply_translation([33.0, 0.0, 0.0])
+    scene.add_geometry(boulder, node_name="rock_boulder_2m", geom_name="rock_boulder_2m")
+
     # 4) Open U-channel with an inset darker bed.
     x0 = 21.0
     add_box("drainage_channel_base", [4.0, 0.55, 0.10],
@@ -156,10 +199,10 @@ def main() -> None:
             faces, facecolors=face_color,
             edgecolors=(0.16, 0.16, 0.16, 0.35), linewidths=0.25
         ))
-    ax.set_xlim(-2.5, 23.5)
+    ax.set_xlim(-2.5, 35.0)
     ax.set_ylim(-1.5, 1.5)
     ax.set_zlim(0, 1.7)
-    ax.set_box_aspect((26, 3, 2))
+    ax.set_box_aspect((38, 3, 2))
     ax.view_init(elev=24, azim=-58)
     ax.set_xlabel("Kit display axis (m)")
     ax.set_ylabel("Depth (m)")
