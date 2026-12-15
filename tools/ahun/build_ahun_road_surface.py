@@ -23,6 +23,27 @@ def _station_values(value, count: int, name: str) -> np.ndarray:
 
 
 
+def resample_centerline(centerline, max_segment_length_m: float = 12.0) -> np.ndarray:
+    """Subdivide long plan-view segments while preserving the source polyline."""
+    path = np.asarray(centerline, dtype=float)
+    if path.ndim != 2 or path.shape[1] != 3 or len(path) < 2:
+        raise ValueError("centerline must be an Nx3 array with at least two stations")
+    if not np.isfinite(path).all():
+        raise ValueError("centerline contains non-finite coordinates")
+    if not np.isfinite(max_segment_length_m) or max_segment_length_m <= 0:
+        raise ValueError("max_segment_length_m must be finite and positive")
+    lengths = np.linalg.norm(np.diff(path[:, :2], axis=0), axis=1)
+    if np.any(lengths < 1e-7):
+        bad = int(np.flatnonzero(lengths < 1e-7)[0])
+        raise ValueError(f"duplicate consecutive centerline stations at segment {bad}")
+    pieces = [path[0]]
+    for start, end, length in zip(path[:-1], path[1:], lengths):
+        divisions = max(1, int(math.ceil(float(length) / max_segment_length_m)))
+        for step in range(1, divisions + 1):
+            pieces.append(start + (end - start) * (step / divisions))
+    return np.asarray(pieces, dtype=float)
+
+
 def _segments_intersect_2d(a, b, c, d, eps=1e-9) -> bool:
     """Return True for a proper 2D segment crossing or non-adjacent touch."""
     def orient(p, q, r):
