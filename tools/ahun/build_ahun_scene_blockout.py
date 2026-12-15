@@ -52,7 +52,7 @@ def _tree_mesh(kind: str, height: float, seed: int) -> trimesh.Trimesh:
         # Four irregular branch whorls. Ellipsoidal boughs create a broken,
         # layered silhouette without a single smooth cone profile.
         for tier in range(4):
-            z = trunk_h * 0.52 + tier * height * 0.135
+            z = height * (0.38 + tier * 0.13)
             tier_reach = height * (0.235 - tier * 0.038)
             branch_count = int(rng.integers(5, 8))
             for branch in range(branch_count):
