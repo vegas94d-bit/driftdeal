@@ -2,7 +2,7 @@
 import unittest
 import numpy as np
 
-from build_ahun_road_surface import build_road_surface_mesh
+from build_ahun_road_surface import build_road_surface_mesh, resample_centerline
 
 
 class RoadSurfaceMeshTests(unittest.TestCase):
@@ -13,6 +13,17 @@ class RoadSurfaceMeshTests(unittest.TestCase):
             [20.0, 5.0, 13.0],
             [30.0, 10.0, 15.0],
         ])
+
+    def test_adaptive_resampling_caps_segment_length_and_preserves_endpoints(self):
+        path = np.array([[0.0, 0.0, 1.0], [25.0, 0.0, 6.0], [25.0, 5.0, 7.0]])
+        dense = resample_centerline(path, max_segment_length_m=8.0)
+        lengths = np.linalg.norm(np.diff(dense[:, :2], axis=0), axis=1)
+        self.assertLessEqual(float(np.max(lengths)), 8.0 + 1e-9)
+        np.testing.assert_allclose(dense[0], path[0])
+        np.testing.assert_allclose(dense[-1], path[-1])
+        self.assertGreater(len(dense), len(path))
+        with self.assertRaises(ValueError):
+            resample_centerline(path, max_segment_length_m=0.0)
 
     def test_builds_closed_slab_with_parametric_cross_section(self):
         mesh = build_road_surface_mesh(self.path, width_m=6.0, crown_m=0.03)
