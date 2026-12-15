@@ -154,8 +154,12 @@ def main():
         outer_drop_m=SHOULDER_OUTER_DROP_M,
         thickness_m=SHOULDER_THICKNESS_M,
     )
-    left_shoulder_outer = left[:, :2] + lateral * shoulders["left"].metadata["shoulder_width_m"]
-    right_shoulder_outer = right[:, :2] - lateral * shoulders["right"].metadata["shoulder_width_m"]
+    shoulder_widths = {
+        side: float(value.metadata["shoulder_width_m"]) if value is not None else 0.0
+        for side, value in shoulders.items()
+    }
+    left_shoulder_outer = left[:, :2] + lateral * shoulder_widths["left"]
+    right_shoulder_outer = right[:, :2] - lateral * shoulder_widths["right"]
 
     # The 30 m DTM is used here as a mismatch diagnostic only. It is too coarse
     # to drive metre-scale shoulder grades reliably; keep the blockout shoulder
@@ -164,6 +168,12 @@ def main():
     shoulder_station_diagnostics = []
     shoulder_cut_fill_features = []
     for side, sign in (("left", 1.0), ("right", -1.0)):
+        if shoulders[side] is None:
+            shoulder_terrain_diagnostics[side] = {
+                "status": "omitted_due_to_no_safe_non_overlapping_geometry",
+                "terrain_usage": "diagnostic_not_available_without_shoulder_mesh",
+            }
+            continue
         effective_width = float(shoulders[side].metadata["shoulder_width_m"])
         outer_offset = ROAD_WIDTH_M * 0.5 + effective_width
         # Recompute stable plan-view normals from adjacent centerline stations.
@@ -236,6 +246,8 @@ def main():
     shoulder_scene = trimesh.Scene()
     shoulder_colors = {"left": (104, 101, 91, 255), "right": (104, 101, 91, 255)}
     for side, shoulder in shoulders.items():
+        if shoulder is None:
+            continue
         shoulder.visual.face_colors = np.tile(
             np.asarray(shoulder_colors[side], dtype=np.uint8), (len(shoulder.faces), 1)
         )
@@ -243,7 +255,7 @@ def main():
     shoulder_scene.metadata.update({
         "name": "Ahun separate roadside shoulder blockout",
         "road_width_m": ROAD_WIDTH_M,
-        "shoulder_width_m_by_side": {side: value.metadata["shoulder_width_m"] for side, value in shoulders.items()},
+        "shoulder_width_m_by_side": shoulder_widths,
         "outer_drop_m": SHOULDER_OUTER_DROP_M,
         "thickness_m": SHOULDER_THICKNESS_M,
         "status": "separate provisional graded shoulder slabs; coarse DTM sampled separately for cut-fill screening only",
@@ -313,14 +325,14 @@ def main():
         "shoulder_glb": shoulder_glb.name, "shoulder_glb_bytes": shoulder_glb.stat().st_size,
         "shoulder_width_m_by_side": {side: value.metadata["shoulder_width_m"] for side, value in shoulders.items()}, "shoulder_outer_drop_m": SHOULDER_OUTER_DROP_M,
         "shoulder_thickness_m": SHOULDER_THICKNESS_M,
-        "shoulder_meshes_watertight": {side: bool(value.is_watertight) for side, value in shoulders.items()},
+        "shoulder_meshes_watertight": {side: (bool(value.is_watertight) if value is not None else None) for side, value in shoulders.items()},
         "shoulder_dimensions_status": "art_blockout_assumption",
         "shoulder_terrain_conformed": False,
         "shoulder_terrain_diagnostics": shoulder_diagnostics_path.name,
         "shoulder_cut_fill_candidates_geojson": shoulder_cut_fill_path.name,
         "shoulder_terrain_maximum_dtm_implied_crossfall_deg": {side: value["maximum_dtm_implied_crossfall_deg"] for side, value in shoulder_terrain_diagnostics.items()},
         "shoulder_terrain_stations_over_25deg": {side: value["stations_over_25deg"] for side, value in shoulder_terrain_diagnostics.items()},
-        "shoulder_maximum_crossfall_deg": {side: value.metadata["maximum_crossfall_deg"] for side, value in shoulders.items()},
+        "shoulder_maximum_crossfall_deg": {side: (value.metadata["maximum_crossfall_deg"] if value is not None else None) for side, value in shoulders.items()},\n        "shoulder_omitted_sides": [side for side, value in shoulders.items() if value is None],
         "cross_section_samples": 5, "crown_m": 0.025, "banking": "zero in initial blockout",
         "road_clearance_above_dtm_m": ROAD_CLEARANCE_M,
         "horizontal_length_m": round(float(distance[-1]), 1),
