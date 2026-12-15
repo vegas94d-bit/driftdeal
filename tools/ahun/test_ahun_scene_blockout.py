@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from build_ahun_scene_blockout import generate_tree_placements, generate_rock_placements, _tree_mesh
+from build_ahun_scene_blockout import generate_tree_placements, generate_rock_placements, generate_slope_placements, _tree_mesh
 
 
 class ScenePlacementTests(unittest.TestCase):
@@ -52,6 +52,15 @@ class ScenePlacementTests(unittest.TestCase):
         self.assertTrue(all(34.0 <= p["road_offset_m"] <= 118.0 for p in first))
         self.assertTrue(all(p["kind"] in {"outcrop", "boulder"} for p in first))
         self.assertTrue(all(p["evidence_class"] == "art_assumption" for p in first))
+
+    def test_slope_scatter_is_deterministic_distant_and_two_sided(self):
+        first = generate_slope_placements(self.coords, seed=77)
+        self.assertEqual(first, generate_slope_placements(self.coords, seed=77))
+        self.assertTrue(first)
+        self.assertEqual({p["side"] for p in first}, {"left", "right"})
+        self.assertTrue(all(125.0 <= p["road_offset_m"] <= 205.0 for p in first))
+        self.assertTrue(all(p["evidence_class"] == "art_assumption" for p in first))
+        self.assertTrue(all(p["patch_id"].startswith("slope_") for p in first))
 
     def test_tree_meshes_have_valid_height_and_closed_geometry(self):
         for kind, height in (("conifer", 9.0), ("broadleaf", 6.5)):
