@@ -56,8 +56,10 @@ def main():
         if (np.any(rows < 0) or np.any(cols < 0) or
                 np.any(rows > ds.height - 1) or np.any(cols > ds.width - 1)):
             raise ValueError("Candidate GPX leaves the terrain crop")
+        dem_raster = ds.read(1)
+        dem_transform = ds.transform
         dem_elevation = map_coordinates(
-            ds.read(1), np.vstack((rows, cols)), order=1, mode="nearest"
+            dem_raster, np.vstack((rows, cols)), order=1, mode="nearest"
         )
     elevation_delta = dem_elevation - elevation
     road_elevation = dem_elevation + ROAD_CLEARANCE_M
@@ -122,12 +124,36 @@ def main():
 
     # Independent graded shoulders adjoin the road edges but remain separate
     # meshes so terrain blending and final dimensions can be revised separately.
+    terrain_to_geo = Transformer.from_crs("EPSG:32637", "EPSG:4326", always_xy=True)
+    inverse_raster = ~dem_transform
+
+    def sample_outer_terrain(local_xy):
+        utm_e = np.asarray(local_xy[:, 0], dtype=float) + float(origin[0])
+        utm_n = np.asarray(local_xy[:, 1], dtype=float) + float(origin[1])
+        sample_lon, sample_lat = terrain_to_geo.transform(utm_e, utm_n)
+        pixel_cols, pixel_rows = [], []
+        for sample_x, sample_y in zip(sample_lon, sample_lat):
+            col, row = inverse_raster * (float(sample_x), float(sample_y))
+            pixel_cols.append(col - 0.5)
+            pixel_rows.append(row - 0.5)
+        pixel_cols = np.asarray(pixel_cols, dtype=float)
+        pixel_rows = np.asarray(pixel_rows, dtype=float)
+        if (np.any(pixel_rows < 0) or np.any(pixel_cols < 0) or
+                np.any(pixel_rows > dem_raster.shape[0] - 1) or
+                np.any(pixel_cols > dem_raster.shape[1] - 1)):
+            raise ValueError("Shoulder outer edge leaves the available terrain raster")
+        sampled = map_coordinates(
+            dem_raster, np.vstack((pixel_rows, pixel_cols)), order=1, mode="nearest"
+        )
+        return sampled + ROAD_CLEARANCE_M
+
     shoulders = build_roadside_shoulder_meshes(
         centerline,
         road_width_m=ROAD_WIDTH_M,
         shoulder_width_m=SHOULDER_WIDTH_M,
         outer_drop_m=SHOULDER_OUTER_DROP_M,
         thickness_m=SHOULDER_THICKNESS_M,
+        outer_elevation_sampler=sample_outer_terrain,
     )
     left_shoulder_outer = left[:, :2] + lateral * shoulders["left"].metadata["shoulder_width_m"]
     right_shoulder_outer = right[:, :2] - lateral * shoulders["right"].metadata["shoulder_width_m"]
@@ -144,7 +170,7 @@ def main():
         "shoulder_width_m_by_side": {side: value.metadata["shoulder_width_m"] for side, value in shoulders.items()},
         "outer_drop_m": SHOULDER_OUTER_DROP_M,
         "thickness_m": SHOULDER_THICKNESS_M,
-        "status": "separate provisional graded shoulder slabs; not terrain-conformed",
+        "status": "separate graded shoulder slabs with outer edges sampled from GEDTM30; broad terrain conformity only",
         "dimensions_status": "art_blockout_assumption",
     })
     shoulder_glb = OUT / "ahun_shoulder_blockout.glb"
@@ -212,7 +238,7 @@ def main():
         "shoulder_width_m_by_side": {side: value.metadata["shoulder_width_m"] for side, value in shoulders.items()}, "shoulder_outer_drop_m": SHOULDER_OUTER_DROP_M,
         "shoulder_thickness_m": SHOULDER_THICKNESS_M,
         "shoulder_meshes_watertight": {side: bool(value.is_watertight) for side, value in shoulders.items()},
-        "shoulder_dimensions_status": "art_blockout_assumption",
+        "shoulder_dimensions_status": "art_blockout_assumption",\n        "shoulder_terrain_conformed": {side: bool(value.metadata["terrain_conformed"]) for side, value in shoulders.items()},\n        "shoulder_maximum_crossfall_deg": {side: value.metadata["maximum_crossfall_deg"] for side, value in shoulders.items()},
         "cross_section_samples": 5, "crown_m": 0.025, "banking": "zero in initial blockout",
         "road_clearance_above_dtm_m": ROAD_CLEARANCE_M,
         "horizontal_length_m": round(float(distance[-1]), 1),
