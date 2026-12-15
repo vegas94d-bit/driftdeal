@@ -7,7 +7,7 @@ Status: engine-neutral generator integrated into the Ahun blockout. Initial nume
 1. Terrain remains the base elevation surface.
 2. A separate closed road slab is generated from a local metric XYZ centerline.
 3. The road cross-section is parameterized independently of the terrain mesh.
-4. Roadside shoulders, cut/fill transitions, barriers and drainage remain separate layers.
+4. Roadside shoulders are generated as independent left/right closed slabs; cut/fill transitions, barriers and drainage remain separate layers.
 5. Asphalt appearance (aggregate, wear, rubber, cracks, patches and markings) is a material/decal layer, not baked into the collision profile.
 
 ## Geometry generator
@@ -35,7 +35,7 @@ The generator validates finite inputs, non-zero consecutive plan-view segments, 
 - zero geometric micro-roughness;
 - road elevation sampled from GEDTM30 with 0.15 m visual clearance.
 
-Width is still a blockout assumption. The present GPX/DTM data do not establish surveyed pavement edges, camber or banking. Per-station width and bank profiles are supported by the generator but must not be invented for the production road.
+Width is still a blockout assumption. The present GPX/DTM data do not establish surveyed pavement edges, camber or banking.\n\nThe current pipeline also exports `ahun_shoulder_blockout.glb`: two separate 1.25 m shoulder slabs, each 0.12 m thick, with a provisional 0.12 m drop toward the outside. These values are art assumptions. The shoulder inner edges adjoin the road edges, but the shoulder tops are not yet conformed to the terrain raster; the next task is a terrain-aware transition and cut/fill solution. Per-station width and bank profiles are supported by the generator but must not be invented for the production road.
 
 ## Runtime and visual separation
 
