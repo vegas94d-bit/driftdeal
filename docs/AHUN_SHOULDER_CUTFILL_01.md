@@ -4,7 +4,7 @@ Status: diagnostic pipeline only. No production earthworks geometry is inferred 
 
 ## Outputs
 
-- `ahun_shoulder_blockout.glb`: two independent provisional shoulder slabs.
+- `ahun_shoulder_blockout.glb`: independent provisional shoulder strips; local sections are omitted where the offset footprint would overlap at tight hairpins.
 - `ahun_shoulder_terrain_diagnostics.json`: station-by-station comparison between the provisional outer shoulder edge and the coarse DTM.
 - `ahun_shoulder_cut_fill_candidates.geojson`: point features for stations flagged for further terrain-source review.
 - `mesh_report.json`: summary metrics and output filenames.
@@ -35,7 +35,7 @@ For detailed cut/fill and terrain-conformed shoulder geometry, use a local DEM/D
 
 ## Geometry rules
 
-- Keep road slab, shoulders, terrain and future cut/fill transition meshes separate.
+- Keep road slab, shoulders, terrain and future cut/fill transition meshes separate.\n- Shoulder conflict zones are excluded locally and listed in the mesh metadata; do not bridge them with overlapping triangles.
 - Do not silently clamp an excessive terrain crossfall and claim a conforming edge.
 - Do not deform the candidate road centerline to compensate for DTM error.
 - Do not place retaining walls, guardrails or drainage from these screening points alone.
