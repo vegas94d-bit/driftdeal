@@ -108,7 +108,7 @@ def export_surface(source: Path = SOURCE, out_dir: Path = OUT):
         normals=normals.astype(np.float32),
         grid_cell_keys=cell_keys,
         grid_cell_offsets=cell_offsets,
-        grid_triangle_indices=triangle_indices,
+        grid_triangle_indices=triangle_indices,\n        grid_cell_size_m=np.asarray(GRID_CELL_M, dtype=np.float32),
     )
     report = {
         "status": "candidate_physics_surface_export",
