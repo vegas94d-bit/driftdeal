@@ -308,11 +308,6 @@ def main() -> None:
             mesh.visual.face_colors = [105, 101, 91, 255]
             rocks.append(mesh)
             item["z_m"] = round(ground, 2)
-    if trees:
-        forest = trimesh.util.concatenate(trees)
-        scene.add_geometry(forest, node_name="procedural_forest_art_assumptions")
-    if rocks:
-        scene.add_geometry(trimesh.util.concatenate(rocks), node_name="procedural_rock_scatter_art_assumptions")
         for i, item in enumerate(slope_placements):
             lon, lat = inverse_transformer.transform(item["x_utm"], item["y_utm"])
             col, row = inv * (lon, lat)
@@ -331,6 +326,11 @@ def main() -> None:
             mesh.visual.face_colors = [105, 101, 91, 255]
             slopes.append(mesh)
             item["z_m"] = round(ground, 2)
+    if trees:
+        forest = trimesh.util.concatenate(trees)
+        scene.add_geometry(forest, node_name="procedural_forest_art_assumptions")
+    if rocks:
+        scene.add_geometry(trimesh.util.concatenate(rocks), node_name="procedural_rock_scatter_art_assumptions")
     if slopes:
         scene.add_geometry(trimesh.util.concatenate(slopes), node_name="distant_rock_slope_art_assumptions")
 
