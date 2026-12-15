@@ -246,7 +246,7 @@ def main():
         "shoulder_width_m_by_side": {side: value.metadata["shoulder_width_m"] for side, value in shoulders.items()},
         "outer_drop_m": SHOULDER_OUTER_DROP_M,
         "thickness_m": SHOULDER_THICKNESS_M,
-        "status": "separate graded shoulder slabs with outer edges sampled from GEDTM30; broad terrain conformity only",
+        "status": "separate provisional graded shoulder slabs; coarse DTM sampled separately for cut-fill screening only",
         "dimensions_status": "art_blockout_assumption",
     })
     shoulder_glb = OUT / "ahun_shoulder_blockout.glb"
