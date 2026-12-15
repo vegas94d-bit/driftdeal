@@ -111,13 +111,12 @@ def build_roadside_shoulder_meshes(
     outer_drop_m: float = 0.12,
     thickness_m: float = 0.12,
     outer_elevation_sampler=None,
-) -> dict[str, trimesh.Trimesh]:
-    """Build separate shoulder slabs; optionally conform their outer edges to terrain.
+) -> dict[str, trimesh.Trimesh | None]:
+    """Build independent shoulder strips, omitting only local folded sections.
 
-    outer_elevation_sampler receives an Nx2 array of outer-edge XY positions
-    and must return N terrain elevations in metres. Without it, a provisional
-    constant outer drop is used. Terrain slopes above the road builder's
-    supported 25-degree crossfall are rejected rather than silently flattened.
+    The route may bring opposite sides of a shoulder close together at tight
+    hairpins. Instead of rejecting the entire side, split the strip around
+    crossing stations and keep the watertight, non-overlapping sections.
     """
     path = np.asarray(centerline, dtype=float)
     values = np.asarray([road_width_m, shoulder_width_m, outer_drop_m, thickness_m], dtype=float)
@@ -125,17 +124,7 @@ def build_roadside_shoulder_meshes(
         raise ValueError("road and shoulder dimensions must be finite and positive")
     if path.ndim != 2 or path.shape[1] != 3 or len(path) < 2 or not np.isfinite(path).all():
         raise ValueError("centerline must be a finite Nx3 array with at least two stations")
-    tangents = np.empty((len(path), 2), dtype=float)
-    for i in range(len(path)):
-        delta = path[1, :2] - path[0, :2] if i == 0 else (
-            path[-1, :2] - path[-2, :2] if i == len(path) - 1 else
-            path[i + 1, :2] - path[i - 1, :2]
-        )
-        length = float(np.linalg.norm(delta))
-        if length < 1e-7:
-            raise ValueError(f"degenerate centerline tangent at station {i}")
-        tangents[i] = delta / length
-    laterals = np.column_stack((-tangents[:, 1], tangents[:, 0]))
+
     result = {}
     candidates = []
     width = float(shoulder_width_m)
@@ -147,70 +136,151 @@ def build_roadside_shoulder_meshes(
 
     for side, sign in (("left", 1.0), ("right", -1.0)):
         last_error = None
+        selected_mesh = None
+        selected_width = None
+        selected_excluded: set[int] = set()
+
         for effective_width in candidates:
-            inner_offset = road_width_m * 0.5
-            outer_offset = inner_offset + effective_width
-            inner_xy = path[:, :2] + laterals * (sign * inner_offset)
-            outer_xy = path[:, :2] + laterals * (sign * outer_offset)
-            inner_z = path[:, 2].copy()
-            if outer_elevation_sampler is None:
-                outer_z = inner_z - outer_drop_m
-                terrain_conformed = False
-            else:
-                outer_z = np.asarray(outer_elevation_sampler(outer_xy), dtype=float)
-                if outer_z.shape != (len(path),) or not np.isfinite(outer_z).all():
-                    raise ValueError(
-                        f"{side} outer_elevation_sampler must return {len(path)} finite elevations"
+            excluded: set[int] = set()
+
+            def build_chunk(chunk: np.ndarray, source_indices: np.ndarray, depth: int = 0):
+                count = len(chunk)
+                if count < 2 or depth > 16:
+                    excluded.update(int(v) for v in source_indices)
+                    return []
+                tangents = np.empty((count, 2), dtype=float)
+                for i in range(count):
+                    delta = chunk[1, :2] - chunk[0, :2] if i == 0 else (
+                        chunk[-1, :2] - chunk[-2, :2] if i == count - 1 else
+                        chunk[i + 1, :2] - chunk[i - 1, :2]
                     )
-                terrain_conformed = True
-            crossfall = sign * (outer_z - inner_z) / effective_width
-            banks = np.arctan(crossfall)
-            if np.any(np.abs(banks) > math.radians(25.0)):
-                station = int(np.argmax(np.abs(banks)))
-                angle = math.degrees(float(banks[station]))
-                raise ValueError(
-                    f"{side} shoulder terrain crossfall exceeds 25 degrees at "
-                    f"station {station} ({angle:.2f} deg); needs a cut/fill transition"
+                    length = float(np.linalg.norm(delta))
+                    if length < 1e-7:
+                        excluded.add(int(source_indices[i]))
+                        return []
+                    tangents[i] = delta / length
+                laterals = np.column_stack((-tangents[:, 1], tangents[:, 0]))
+                inner_xy = chunk[:, :2] + laterals * (sign * road_width_m * 0.5)
+                outer_xy = chunk[:, :2] + laterals * (
+                    sign * (road_width_m * 0.5 + effective_width)
                 )
-            shoulder_path = np.column_stack((
-                (inner_xy + outer_xy) * 0.5,
-                (inner_z + outer_z) * 0.5,
-            ))
-            try:
-                mesh = build_road_surface_mesh(
-                    shoulder_path,
-                    width_m=effective_width,
-                    bank_rad=banks,
-                    crown_m=0.0,
-                    thickness_m=thickness_m,
-                    roughness_m=0.0,
-                    cross_samples=3,
-                )
-            except ValueError as exc:
-                if "road footprint self-intersects" not in str(exc):
-                    raise
-                last_error = exc
-                continue
-            mesh.metadata.update({
-                "geometry_role": "separate_graded_roadside_shoulder",
+                inner_z = chunk[:, 2].copy()
+                if outer_elevation_sampler is None:
+                    outer_z = inner_z - outer_drop_m
+                    terrain_conformed = False
+                else:
+                    outer_z = np.asarray(outer_elevation_sampler(outer_xy), dtype=float)
+                    if outer_z.shape != (count,) or not np.isfinite(outer_z).all():
+                        raise ValueError(
+                            f"{side} outer_elevation_sampler must return {count} finite elevations"
+                        )
+                    terrain_conformed = True
+                crossfall = sign * (outer_z - inner_z) / effective_width
+                banks = np.arctan(crossfall)
+                if np.any(np.abs(banks) > math.radians(25.0)):
+                    station = int(np.argmax(np.abs(banks)))
+                    angle = math.degrees(float(banks[station]))
+                    raise ValueError(
+                        f"{side} shoulder terrain crossfall exceeds 25 degrees at "
+                        f"station {int(source_indices[station])} ({angle:.2f} deg); "
+                        "needs a cut/fill transition"
+                    )
+                shoulder_path = np.column_stack((
+                    (inner_xy + outer_xy) * 0.5,
+                    (inner_z + outer_z) * 0.5,
+                ))
+                try:
+                    mesh = build_road_surface_mesh(
+                        shoulder_path,
+                        width_m=effective_width,
+                        bank_rad=banks,
+                        crown_m=0.0,
+                        thickness_m=thickness_m,
+                        roughness_m=0.0,
+                        cross_samples=3,
+                    )
+                    mesh.metadata.update({
+                        "geometry_role": "separate_graded_roadside_shoulder",
+                        "shoulder_side": side,
+                        "road_width_m": float(road_width_m),
+                        "requested_shoulder_width_m": float(shoulder_width_m),
+                        "shoulder_width_m": float(effective_width),
+                        "outer_drop_m": float(np.max(np.abs(outer_z - inner_z))),
+                        "terrain_conformed": terrain_conformed,
+                        "maximum_crossfall_deg": float(np.max(np.abs(np.rad2deg(banks)))),
+                        "dimensions_status": "art_blockout_assumption",
+                    })
+                    return [mesh]
+                except RoadFootprintIntersectionError as exc:
+                    last_error = exc
+                    def segment_station(segment: int) -> int:
+                        if segment < count - 1:
+                            return segment
+                        if segment == count - 1:
+                            return count - 1
+                        if segment < 2 * count - 1:
+                            return 2 * count - 2 - segment
+                        return 0
+                    conflict_stations = (
+                        segment_station(exc.segment_a),
+                        segment_station(exc.segment_b),
+                    )
+                    keep = np.ones(count, dtype=bool)
+                    for station in conflict_stations:
+                        lo = max(0, station - 2)
+                        hi = min(count, station + 3)
+                        keep[lo:hi] = False
+                        excluded.update(int(v) for v in source_indices[lo:hi])
+                    kept = np.flatnonzero(keep)
+                    if len(kept) < 2:
+                        excluded.update(int(v) for v in source_indices)
+                        return []
+                    runs = np.split(kept, np.where(np.diff(kept) != 1)[0] + 1)
+                    pieces = []
+                    for run in runs:
+                        if len(run) >= 2:
+                            pieces.extend(build_chunk(chunk[run], source_indices[run], depth + 1))
+                    return pieces
+
+            pieces = build_chunk(path, np.arange(len(path), dtype=int))
+            if pieces:
+                selected_mesh = pieces[0] if len(pieces) == 1 else trimesh.util.concatenate(pieces)
+                selected_width = effective_width
+                selected_excluded = excluded
+                break
+
+        if selected_mesh is not None:
+            ranges = []
+            for value in sorted(selected_excluded):
+                if not ranges or value > ranges[-1][1] + 1:
+                    ranges.append([value, value])
+                else:
+                    ranges[-1][1] = value
+            selected_mesh.metadata.update({
                 "shoulder_side": side,
-                "road_width_m": float(road_width_m),
-                "requested_shoulder_width_m": float(shoulder_width_m),
-                "shoulder_width_m": float(effective_width),
-                "outer_drop_m": float(np.max(np.abs(outer_z - inner_z))),
-                "terrain_conformed": terrain_conformed,
-                "maximum_crossfall_deg": float(np.max(np.abs(np.rad2deg(banks)))),
-                "dimensions_status": "art_blockout_assumption",
-                "width_adapted_for_clearance": bool(effective_width < shoulder_width_m),
+                "shoulder_width_m": float(selected_width),
+                "omitted_station_count": len(selected_excluded),
+                "omitted_station_ranges": ranges,
+                "mesh_piece_count": len(pieces),
+                "width_adapted_for_clearance": bool(selected_width < shoulder_width_m),
             })
-            result[side] = mesh
-            break
+            result[side] = selected_mesh
         else:
-            raise ValueError(
-                f"could not build non-self-intersecting {side} shoulder at minimum "
-                f"width {candidates[-1]:.2f} m: {last_error}"
-            )
+            result[side] = None
     return result
+
+class RoadFootprintIntersectionError(ValueError):
+    """Raised when the closed plan-view road/shoulder footprint folds over itself."""
+
+    def __init__(self, segment_a: int, segment_b: int):
+        self.segment_a = int(segment_a)
+        self.segment_b = int(segment_b)
+        super().__init__(
+            f"road footprint self-intersects between boundary segments "
+            f"{self.segment_a} and {self.segment_b}; increase centerline radius, "
+            "add stations, or reduce road width"
+        )
+
 
 def build_road_surface_mesh(
     centerline,
@@ -276,10 +346,7 @@ def build_road_surface_mesh(
     crossing = _first_self_intersection(footprint, closed=True)
     if crossing is not None:
         i, j = crossing
-        raise ValueError(
-            f"road footprint self-intersects between boundary segments {i} and {j}; "
-            "increase centerline radius, add stations, or reduce road width"
-        )
+        raise RoadFootprintIntersectionError(i, j)
 
     lateral_t = np.linspace(-0.5, 0.5, cross_samples)
     rng = np.random.default_rng(seed)
