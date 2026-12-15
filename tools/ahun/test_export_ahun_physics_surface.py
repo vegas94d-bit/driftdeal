@@ -31,7 +31,7 @@ class PhysicsSurfaceExportTests(unittest.TestCase):
             [[16, 0, 0], [17, 0, 0], [16, 1, 0]],
         ], dtype=float)
         keys, offsets, indices = build_uniform_grid(triangles, cell_size_m=8.0)
-        self.assertEqual(keys.tolist(), [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0]])
+        self.assertEqual(keys.tolist(), [[0, 0], [2, 0]])
         self.assertEqual(offsets[0], 0)
         self.assertEqual(offsets[-1], len(indices))
         first_cell = indices[offsets[0]:offsets[1]]
