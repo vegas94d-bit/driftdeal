@@ -5,12 +5,12 @@
 | Ahun top-down route plan | Level overview | Concept reference only; replace with GIS-derived render |
 | Road centerline GeoJSON | Source geometry | Pending Overpass build |
 | Road surface material | Runtime road mesh | Not created |
-| Shoulder / guardrail kit | Level dressing | Not created |
-| Forest terrain kit | Level dressing | Not created |
+| Shoulder / guardrail / retaining-wall / drainage kit | Level dressing | Prototype GLB + preview generated; unplaced art assumptions |
+| Forest vegetation kit | Level dressing | Four low-poly prototype families + preview generated; unplaced art assumptions |
 | Laurel C33 player vehicle | Gameplay vehicle | Reference/spec only |
 | Replay camera treatment | Optional analog look | Art direction approved; implementation pending |
 
-## Art rules
+## Generated prototype libraries\n\n- `ahun_roadside_kit_blockout.glb`: guardrail, concrete retaining wall, dry-stone wall, and U-channel drainage proxies.\n- `ahun_vegetation_kit_blockout.glb`: tall and small conifers, broadleaf tree, and roadside shrub.\n- Both libraries export review PNGs and JSON provenance reports. Display positions are for kit inspection only; no real-world placements are implied.\n- Prototype dimensions, silhouettes, and materials are art assumptions pending visual review.\n\n## Art rules
 - Keep the road layout faithful to source geometry.
 - Do not add roads, shortcuts, parking areas, or linkups absent from the selected route.
 - Build road and terrain as separate layers.
