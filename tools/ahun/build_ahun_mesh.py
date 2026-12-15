@@ -58,6 +58,9 @@ def main():
             raise ValueError("Candidate GPX leaves the terrain crop")
         dem_raster = ds.read(1)
         dem_transform = ds.transform
+        dem_crs = ds.crs
+        if dem_crs is None:
+            raise ValueError("Terrain raster has no CRS")
         dem_elevation = map_coordinates(
             dem_raster, np.vstack((rows, cols)), order=1, mode="nearest"
         )
@@ -90,7 +93,7 @@ def main():
     # independent mesh while allowing its cross-section to follow broad terrain
     # slope. Steeper sections are clamped and explicitly reported as grading
     # candidates rather than silently forcing the road into the hillside.
-    terrain_to_raster = Transformer.from_crs("EPSG:32637", ds.crs, always_xy=True)
+    terrain_to_raster = Transformer.from_crs("EPSG:32637", dem_crs, always_xy=True)
     raster_inverse = ~dem_transform
 
     def sample_dtm_local_xy(local_xy):
@@ -124,7 +127,7 @@ def main():
         return values
 
     half_width = ROAD_WIDTH_M * 0.5
-    cross_offsets = np.linspace(-half_width, half_width,  nine := 9)
+    cross_offsets = np.linspace(-half_width, half_width, 9)
     bank_profile = np.zeros(len(centerline), dtype=float)
     raw_crossfall_deg = np.zeros(len(centerline), dtype=float)
     for station in range(len(centerline)):
