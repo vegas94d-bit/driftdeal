@@ -2,7 +2,7 @@
 import unittest
 import numpy as np
 
-from build_ahun_road_surface import build_road_surface_mesh, resample_centerline
+from build_ahun_road_surface import (build_road_surface_mesh, resample_centerline,\n                                      build_roadside_shoulder_meshes)
 
 
 class RoadSurfaceMeshTests(unittest.TestCase):
@@ -37,6 +37,19 @@ class RoadSurfaceMeshTests(unittest.TestCase):
         self.assertGreater(mesh.metadata["minimum_triangle_area_m2"], 0.0)
         self.assertTrue(np.isfinite(mesh.metadata["maximum_triangle_aspect_indicator"]))
         self.assertGreaterEqual(mesh.metadata["maximum_triangle_aspect_indicator"], 1.0)
+
+    def test_separate_left_and_right_shoulder_slabs_are_watertight(self):
+        shoulders = build_roadside_shoulder_meshes(
+            self.path, road_width_m=6.5, shoulder_width_m=1.25,
+            outer_drop_m=0.12, thickness_m=0.12,
+        )
+        self.assertEqual(set(shoulders), {"left", "right"})
+        for side, mesh in shoulders.items():
+            self.assertTrue(mesh.is_watertight)
+            self.assertGreater(mesh.volume, 0.0)
+            self.assertEqual(mesh.metadata["shoulder_side"], side)
+            self.assertAlmostEqual(mesh.metadata["shoulder_width_m"], 1.25)
+            self.assertEqual(mesh.metadata["dimensions_status"], "art_blockout_assumption")
 
     def test_variable_width_and_bank_profiles_are_preserved(self):
         widths = np.array([6.0, 6.2, 6.5, 7.0])
