@@ -14,6 +14,7 @@ import numpy as np
 import rasterio
 import trimesh
 from pyproj import Transformer
+from scipy.spatial import cKDTree
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "locations/ahun/generated"
@@ -24,6 +25,7 @@ MESHES = {
     "shoulder": OUT / "ahun_shoulder_blockout.glb",
 }
 REPORT = OUT / "ahun_surface_clearance_report.json"
+ROUTE = OUT / "route.geojson"
 NEGATIVE_TOLERANCE_M = -0.01
 
 
@@ -87,6 +89,22 @@ def main():
         raise FileNotFoundError("Build the terrain and road meshes before clearance screening")
     terrain_report = json.loads(TERRAIN_REPORT.read_text(encoding="utf-8"))
     origin = terrain_report["local_origin_utm_m"]
+    if not ROUTE.exists():
+        raise FileNotFoundError(ROUTE)
+    route_data = json.loads(ROUTE.read_text(encoding="utf-8"))
+    route_feature = next(
+        feature for feature in route_data["features"]
+        if feature["geometry"]["type"] == "LineString"
+    )
+    route_coords = np.asarray(route_feature["geometry"]["coordinates"], dtype=float)
+    to_utm = Transformer.from_crs("EPSG:4326", "EPSG:32637", always_xy=True)
+    route_east, route_north = to_utm.transform(route_coords[:, 0], route_coords[:, 1])
+    route_local = np.column_stack((
+        np.asarray(route_east) - float(origin[0]),
+        np.asarray(route_north) - float(origin[1]),
+    ))
+    route_tree = cKDTree(route_local)
+    to_geo = Transformer.from_crs("EPSG:32637", "EPSG:4326", always_xy=True)
     results = {}
     with rasterio.open(RASTER) as ds:
         z = ds.read(1).astype(float)
@@ -115,7 +133,46 @@ def main():
             if not np.any(valid):
                 results[label] = {"status": "all_samples_outside_terrain_grid"}
                 continue
-            clearance = points[valid, 2] - ground[valid]
+            valid_points = points[valid]
+            clearance = valid_points[:, 2] - ground[valid]
+            # Attribute the worst samples to the nearest source GPX station and
+            # signed road side. This is a locator for review, not a surveyed
+            # station-chainage measurement.
+            worst_count = min(30, len(clearance))
+            worst_indices = np.argsort(clearance)[:worst_count]
+            worst_points = valid_points[worst_indices]
+            _, nearest_stations = route_tree.query(worst_points[:, :2], k=1)
+            worst_geo_x, worst_geo_y = to_geo.transform(
+                worst_points[:, 0] + float(origin[0]),
+                worst_points[:, 1] + float(origin[1]),
+            )
+            worst_samples = []
+            for sample_index, point, gap, station, geo_x, geo_y in zip(
+                worst_indices, worst_points, clearance[worst_indices],
+                nearest_stations, worst_geo_x, worst_geo_y
+            ):
+                station = int(station)
+                if station == 0:
+                    tangent = route_local[1] - route_local[0]
+                elif station == len(route_local) - 1:
+                    tangent = route_local[-1] - route_local[-2]
+                else:
+                    tangent = route_local[station + 1] - route_local[station - 1]
+                tangent_length = float(np.linalg.norm(tangent))
+                normal = (np.asarray([-tangent[1], tangent[0]]) / tangent_length
+                          if tangent_length > 1e-9 else np.asarray([0.0, 0.0]))
+                lateral_offset = float(np.dot(point[:2] - route_local[station], normal))
+                worst_samples.append({
+                    "clearance_m": float(gap),
+                    "source_gpx_station_index": station,
+                    "side": "left" if lateral_offset >= 0 else "right",
+                    "lateral_offset_from_nearest_gpx_station_m": lateral_offset,
+                    "local_x_m": float(point[0]),
+                    "local_y_m": float(point[1]),
+                    "mesh_z_m": float(point[2]),
+                    "longitude": float(geo_x),
+                    "latitude": float(geo_y),
+                })
             results[label] = {
                 "status": "sampled",
                 "sample_count": int(len(clearance)),
@@ -128,6 +185,7 @@ def main():
                 "clearance_max_m": float(np.max(clearance)),
                 "samples_below_minus_1cm": int(np.count_nonzero(clearance < NEGATIVE_TOLERANCE_M)),
                 "samples_below_zero": int(np.count_nonzero(clearance < 0.0)),
+                "worst_samples_with_station_and_side": worst_samples,
                 "method": "upward-facing triangle vertices and centroids vs exact piecewise-planar DTM cell triangulation",
             }
     report = {
