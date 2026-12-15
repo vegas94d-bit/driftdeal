@@ -23,7 +23,7 @@ from pyproj import Transformer
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "locations/ahun/generated"
 TERRAIN_GLB = OUT / "ahun_terrain_blockout.glb"
-ROAD_GLB = OUT / "ahun_road_blockout.glb"
+ROAD_GLB = OUT / "ahun_road_blockout.glb"\nSHOULDER_GLB = OUT / "ahun_shoulder_blockout.glb"
 RASTER = OUT / "ahun_terrain_crop.tif"
 TERRAIN_REPORT = OUT / "ahun_terrain_report.json"
 ROUTE = OUT / "route.geojson"
@@ -259,7 +259,7 @@ def generate_slope_placements(coords: np.ndarray, seed: int = SEED) -> list[dict
 
 
 def main() -> None:
-    for path in (TERRAIN_GLB, ROAD_GLB, RASTER, TERRAIN_REPORT, ROUTE):
+    for path in (TERRAIN_GLB, ROAD_GLB, SHOULDER_GLB, RASTER, TERRAIN_REPORT, ROUTE):
         if not path.exists():
             raise FileNotFoundError(f"Required upstream output missing: {path}")
     terrain_meta = json.loads(TERRAIN_REPORT.read_text(encoding="utf-8"))
@@ -274,10 +274,13 @@ def main() -> None:
     scene = trimesh.Scene()
     terrain = _load_mesh(TERRAIN_GLB)
     road = _load_mesh(ROAD_GLB)
+    shoulders = _load_mesh(SHOULDER_GLB)
     terrain.visual.face_colors = [104, 108, 101, 255]
     road.visual.face_colors = [45, 48, 51, 255]
+    shoulders.visual.face_colors = [104, 101, 91, 255]
     scene.add_geometry(terrain, node_name="terrain_dtm30_blockout")
     scene.add_geometry(road, node_name="candidate_road_ribbon")
+    scene.add_geometry(shoulders, node_name="separate_graded_shoulder_slabs")
 
     inverse_transformer = Transformer.from_crs("EPSG:32637", "EPSG:4326", always_xy=True)
     trees = []
@@ -450,7 +453,7 @@ def main() -> None:
         "preview_3d": PREVIEW_3D.name, "preview_3d_bytes": PREVIEW_3D.stat().st_size,
         "coordinate_frame": "EPSG:32637 local origin shared with terrain and road",
         "terrain_source": "GEDTM30 filtered DTM, approximately 30 m source spacing",
-        "road_source": "published quaeldich GPX candidate; not yet final route survey",
+        "road_source": "published quaeldich GPX candidate; not yet final route survey",\n        "shoulder_source": "separate 1.25 m graded shoulder slabs, 0.12 m outer drop; art blockout assumptions, not terrain-conformed",
         "tree_count": len(trees), "tree_placement_candidates": len(placements), "tree_seed": SEED,
         "rock_mesh_count": len(rocks), "rock_placement_candidates": len(rock_placements),
         "slope_mesh_count": len(slopes), "slope_placement_candidates": len(slope_placements),
