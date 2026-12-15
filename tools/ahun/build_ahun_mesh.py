@@ -78,8 +78,6 @@ def main():
         right.append((x[i] - nx * half, y[i] - ny * half, road_elevation[i]))
     left, right = np.asarray(left), np.asarray(right)
     lateral = (left[:, :2] - right[:, :2]) / ROAD_WIDTH_M
-    left_shoulder_outer = left[:, :2] + lateral * SHOULDER_WIDTH_M
-    right_shoulder_outer = right[:, :2] - lateral * SHOULDER_WIDTH_M
     source_centerline = np.column_stack((x, y, road_elevation))
     centerline = resample_centerline(
         source_centerline, max_segment_length_m=ROAD_MAX_STATION_SPACING_M
@@ -131,6 +129,8 @@ def main():
         outer_drop_m=SHOULDER_OUTER_DROP_M,
         thickness_m=SHOULDER_THICKNESS_M,
     )
+    left_shoulder_outer = left[:, :2] + lateral * shoulders["left"].metadata["shoulder_width_m"]
+    right_shoulder_outer = right[:, :2] - lateral * shoulders["right"].metadata["shoulder_width_m"]
     shoulder_scene = trimesh.Scene()
     shoulder_colors = {"left": (104, 101, 91, 255), "right": (104, 101, 91, 255)}
     for side, shoulder in shoulders.items():
@@ -141,7 +141,7 @@ def main():
     shoulder_scene.metadata.update({
         "name": "Ahun separate roadside shoulder blockout",
         "road_width_m": ROAD_WIDTH_M,
-        "shoulder_width_m": SHOULDER_WIDTH_M,
+        "shoulder_width_m_by_side": {side: value.metadata["shoulder_width_m"] for side, value in shoulders.items()},
         "outer_drop_m": SHOULDER_OUTER_DROP_M,
         "thickness_m": SHOULDER_THICKNESS_M,
         "status": "separate provisional graded shoulder slabs; not terrain-conformed",
@@ -209,7 +209,7 @@ def main():
         "mesh_volume_m3": round(float(mesh.volume), 2),
         "road_width_m": ROAD_WIDTH_M, "road_thickness_m": ROAD_THICKNESS_M,
         "shoulder_glb": shoulder_glb.name, "shoulder_glb_bytes": shoulder_glb.stat().st_size,
-        "shoulder_width_m": SHOULDER_WIDTH_M, "shoulder_outer_drop_m": SHOULDER_OUTER_DROP_M,
+        "shoulder_width_m_by_side": {side: value.metadata["shoulder_width_m"] for side, value in shoulders.items()}, "shoulder_outer_drop_m": SHOULDER_OUTER_DROP_M,
         "shoulder_thickness_m": SHOULDER_THICKNESS_M,
         "shoulder_meshes_watertight": {side: bool(value.is_watertight) for side, value in shoulders.items()},
         "shoulder_dimensions_status": "art_blockout_assumption",
