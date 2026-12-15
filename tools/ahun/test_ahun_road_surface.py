@@ -1,0 +1,52 @@
+"""Tests for the engine-neutral procedural road surface geometry."""
+import unittest
+import numpy as np
+
+from build_ahun_road_surface import build_road_surface_mesh
+
+
+class RoadSurfaceMeshTests(unittest.TestCase):
+    def setUp(self):
+        self.path = np.array([
+            [0.0, 0.0, 10.0],
+            [10.0, 0.0, 11.0],
+            [20.0, 5.0, 13.0],
+            [30.0, 10.0, 15.0],
+        ])
+
+    def test_builds_closed_slab_with_parametric_cross_section(self):
+        mesh = build_road_surface_mesh(self.path, width_m=6.0, crown_m=0.03)
+        self.assertTrue(mesh.is_watertight)
+        self.assertGreater(mesh.volume, 0.0)
+        self.assertEqual(mesh.metadata["cross_samples"], 5)
+        self.assertAlmostEqual(mesh.metadata["width_profile_m"][0], 6.0)
+
+    def test_variable_width_and_bank_profiles_are_preserved(self):
+        widths = np.array([6.0, 6.2, 6.5, 7.0])
+        banks = np.deg2rad([0.0, 2.0, 4.0, 1.0])
+        mesh = build_road_surface_mesh(self.path, width_m=widths, bank_rad=banks)
+        self.assertTrue(mesh.is_watertight)
+        np.testing.assert_allclose(mesh.metadata["width_profile_m"], widths)
+        np.testing.assert_allclose(mesh.metadata["banking_profile_rad"], banks)
+
+    def test_zero_crown_and_zero_roughness_keep_centerline_height(self):
+        mesh = build_road_surface_mesh(self.path, crown_m=0.0, roughness_m=0.0)
+        top = mesh.vertices[:len(self.path) * 5].reshape(len(self.path), 5, 3)
+        np.testing.assert_allclose(top[:, 2, 2], self.path[:, 2], atol=1e-8)
+
+    def test_seeded_visual_roughness_is_deterministic(self):
+        a = build_road_surface_mesh(self.path, roughness_m=0.004, seed=12)
+        b = build_road_surface_mesh(self.path, roughness_m=0.004, seed=12)
+        np.testing.assert_allclose(a.vertices, b.vertices)
+
+    def test_rejects_invalid_width_and_degenerate_tangent(self):
+        with self.assertRaises(ValueError):
+            build_road_surface_mesh(self.path, width_m=0.0)
+        broken = self.path.copy()
+        broken[1, :2] = broken[0, :2]
+        with self.assertRaises(ValueError):
+            build_road_surface_mesh(broken)
+
+
+if __name__ == "__main__":
+    unittest.main()
