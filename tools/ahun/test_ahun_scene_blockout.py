@@ -37,6 +37,13 @@ class ScenePlacementTests(unittest.TestCase):
         self.assertTrue(all(4.8 <= p["height_m"] <= 9.4 for p in placements))
 
 
+    def test_forest_is_patchy_on_both_sides_and_uses_multiple_rows(self):
+        placements = generate_tree_placements(self.coords, seed=77)
+        self.assertEqual({p["side"] for p in placements}, {"left", "right"})
+        self.assertEqual({p["row"] for p in placements}, {1, 2})
+        self.assertGreaterEqual(len({p["patch_id"] for p in placements}), 4)
+        self.assertTrue(all(p["patch_id"].startswith(p["side"]) for p in placements))
+
     def test_tree_meshes_have_valid_height_and_closed_geometry(self):
         for kind, height in (("conifer", 9.0), ("broadleaf", 6.5)):
             mesh = _tree_mesh(kind, height, seed=31)
