@@ -89,6 +89,10 @@ def build_road_surface_mesh(
         raise ValueError("cross_samples must be an odd integer >= 3")
 
     count = len(path)
+    segment_lengths = np.linalg.norm(np.diff(path[:, :2], axis=0), axis=1)
+    if np.any(segment_lengths < 1e-7):
+        bad_segment = int(np.flatnonzero(segment_lengths < 1e-7)[0])
+        raise ValueError(f"duplicate consecutive centerline stations at segment {bad_segment}")
     widths = _station_values(width_m, count, "width_m")
     banks = _station_values(bank_rad, count, "bank_rad")
     if np.any(widths <= 0) or np.any(widths > 40):
