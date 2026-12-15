@@ -53,5 +53,5 @@ The current pipeline also exports `ahun_shoulder_blockout.glb`: two separate 1.2
 - Derive bank/camber profiles only from reliable cross-section data or deliberately approved art direction.
 - Add station-level profile data and preview cross-sections through tight bends.
 - Plan-view footprint self-intersection and tight-hairpin folding checks are implemented and covered by offline tests.
-- Next: validate 3D triangle quality and add curvature-aware subdivision/smoothing only where supported by the source geometry; the current footprint check is a plan-view guard, not a full 3D collision or terrain-clearance proof.
+- 3D triangle area and aspect-indicator checks are implemented; the current footprint check remains a plan-view guard, not a full 3D collision or terrain-clearance proof.\n- Next: use a higher-resolution terrain/road-edge source to build terrain-conformed shoulders and cut/fill transitions. The present 30 m DTM cannot justify metre-scale edge elevations.\n- Add curvature-aware subdivision/smoothing only where supported by source geometry; do not smooth away measured route bends.
 - Export the same parameters to UE5 and compare the imported mesh against the engine-neutral GLB.
