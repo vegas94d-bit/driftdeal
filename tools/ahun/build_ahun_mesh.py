@@ -77,6 +77,9 @@ def main():
         left.append((x[i] + nx * half, y[i] + ny * half, road_elevation[i]))
         right.append((x[i] - nx * half, y[i] - ny * half, road_elevation[i]))
     left, right = np.asarray(left), np.asarray(right)
+    lateral = (left[:, :2] - right[:, :2]) / ROAD_WIDTH_M
+    left_shoulder_outer = left[:, :2] + lateral * SHOULDER_WIDTH_M
+    right_shoulder_outer = right[:, :2] - lateral * SHOULDER_WIDTH_M
     source_centerline = np.column_stack((x, y, road_elevation))
     centerline = resample_centerline(
         source_centerline, max_segment_length_m=ROAD_MAX_STATION_SPACING_M
@@ -169,10 +172,16 @@ def main():
         fig, ax = plt.subplots(figsize=(10,7), dpi=160)
         px = np.r_[left[a:b+1,0], right[a:b+1,0][::-1]]
         py = np.r_[left[a:b+1,1], right[a:b+1,1][::-1]]
+        lpx = np.r_[left[a:b+1,0], left_shoulder_outer[a:b+1,0][::-1]]
+        lpy = np.r_[left[a:b+1,1], left_shoulder_outer[a:b+1,1][::-1]]
+        rpx = np.r_[right[a:b+1,0], right_shoulder_outer[a:b+1,0][::-1]]
+        rpy = np.r_[right[a:b+1,1], right_shoulder_outer[a:b+1,1][::-1]]
+        ax.fill(lpx, lpy, color="#77736a", label="separate shoulders")
+        ax.fill(rpx, rpy, color="#77736a")
         ax.fill(px, py, color="#45494d", label="6.5 m road slab")
         ax.plot(x[a:b+1], y[a:b+1], color="#c84b45", linewidth=1)
         ax.set_aspect("equal", adjustable="datalim")
-        ax.set_title("AHUN — ROAD WIDTH DETAIL\\n1.3 km sample · width at model scale")
+        ax.set_title("AHUN — ROAD + SHOULDER WIDTH DETAIL\\n1.3 km sample · provisional dimensions")
         ax.set_xlabel("Local east-west (m)")
         ax.set_ylabel("Local north-south (m)")
         ax.grid(alpha=.2)
