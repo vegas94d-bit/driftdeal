@@ -165,10 +165,6 @@ def main():
     for side, sign in (("left", 1.0), ("right", -1.0)):
         effective_width = float(shoulders[side].metadata["shoulder_width_m"])
         outer_offset = ROAD_WIDTH_M * 0.5 + effective_width
-        outer_xy = centerline[:, :2] + np.column_stack((
-            -np.gradient(centerline[:, 1], centerline[:, 0] + np.linspace(0, 1e-9, len(centerline))),
-            np.gradient(centerline[:, 0], centerline[:, 1] + np.linspace(0, 1e-9, len(centerline))),
-        )) * 0.0
         # Recompute stable plan-view normals from adjacent centerline stations.
         delta = np.empty((len(centerline), 2), dtype=float)
         delta[0] = centerline[1, :2] - centerline[0, :2]
@@ -295,7 +291,8 @@ def main():
         "shoulder_thickness_m": SHOULDER_THICKNESS_M,
         "shoulder_meshes_watertight": {side: bool(value.is_watertight) for side, value in shoulders.items()},
         "shoulder_dimensions_status": "art_blockout_assumption",
-        "shoulder_terrain_conformed": False,\n        "shoulder_terrain_diagnostics": shoulder_diagnostics_path.name,\n        "shoulder_terrain_maximum_dtm_implied_crossfall_deg": {side: value["maximum_dtm_implied_crossfall_deg"] for side, value in shoulder_terrain_diagnostics.items()},\n        "shoulder_terrain_stations_over_25deg": {side: value["stations_over_25deg"] for side, value in shoulder_terrain_diagnostics.items()},
+        "shoulder_terrain_conformed": False,
+        "shoulder_terrain_diagnostics": shoulder_diagnostics_path.name,\n        "shoulder_terrain_maximum_dtm_implied_crossfall_deg": {side: value["maximum_dtm_implied_crossfall_deg"] for side, value in shoulder_terrain_diagnostics.items()},\n        "shoulder_terrain_stations_over_25deg": {side: value["stations_over_25deg"] for side, value in shoulder_terrain_diagnostics.items()},
         "shoulder_maximum_crossfall_deg": {side: value.metadata["maximum_crossfall_deg"] for side, value in shoulders.items()},
         "cross_section_samples": 5, "crown_m": 0.025, "banking": "zero in initial blockout",
         "road_clearance_above_dtm_m": ROAD_CLEARANCE_M,
