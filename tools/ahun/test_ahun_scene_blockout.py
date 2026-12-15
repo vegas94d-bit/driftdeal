@@ -61,6 +61,18 @@ class ScenePlacementTests(unittest.TestCase):
         self.assertTrue(all(125.0 <= p["road_offset_m"] <= 205.0 for p in first))
         self.assertTrue(all(p["evidence_class"] == "art_assumption" for p in first))
         self.assertTrue(all(p["patch_id"].startswith("slope_") for p in first))
+        patches = {}
+        for placement in first:
+            patches.setdefault(placement["patch_id"], []).append(placement)
+        for patch in patches.values():
+            patch.sort(key=lambda item: item["segment"])
+            self.assertGreaterEqual(len(patch), 2)
+            self.assertLessEqual(len(patch), 5)
+            along = [item["route_distance_m"] for item in patch]
+            for a, b in zip(along, along[1:]):
+                self.assertAlmostEqual(b - a, 10.5, delta=0.2)
+            offsets = [item["road_offset_m"] for item in patch]
+            self.assertLess(max(offsets) - min(offsets), 4.1)
 
     def test_tree_meshes_have_valid_height_and_closed_geometry(self):
         for kind, height in (("conifer", 9.0), ("broadleaf", 6.5)):
