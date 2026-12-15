@@ -2,7 +2,8 @@
 import unittest
 import numpy as np
 
-from build_ahun_road_surface import (build_road_surface_mesh, resample_centerline,\n                                      build_roadside_shoulder_meshes)
+from build_ahun_road_surface import (build_road_surface_mesh, resample_centerline,
+                                      build_roadside_shoulder_meshes)
 
 
 class RoadSurfaceMeshTests(unittest.TestCase):
