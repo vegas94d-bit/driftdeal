@@ -4,7 +4,7 @@
 |---|---|---|
 | Ahun top-down route plan | Level overview | Concept reference only; replace with GIS-derived render |
 | Road centerline GeoJSON | Source geometry | Pending Overpass build |
-| Road surface material | Runtime road mesh | Not created |
+| Road surface material | Runtime road mesh | Not created |\n| Separate roadside shoulders | Terrain transition / edge dressing | Two provisional closed shoulder slabs generated; not terrain-conformed |
 | Shoulder / guardrail / retaining-wall / drainage / rock kit | Level dressing | Prototype GLB + preview generated; unplaced art assumptions |
 | Forest vegetation kit | Level dressing | Four low-poly prototype families + preview generated; unplaced art assumptions |
 | Laurel C33 player vehicle | Gameplay vehicle | Reference/spec only |
