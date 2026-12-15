@@ -80,6 +80,64 @@ def _first_self_intersection(points: np.ndarray, closed: bool = False):
                 return i, j
     return None
 
+
+def build_roadside_shoulder_meshes(
+    centerline,
+    road_width_m: float = 6.5,
+    shoulder_width_m: float = 1.25,
+    outer_drop_m: float = 0.12,
+    thickness_m: float = 0.12,
+) -> dict[str, trimesh.Trimesh]:
+    """Build separate left/right graded shoulder slabs adjoining the road edges.
+
+    Shoulder dimensions and crossfall are blockout assumptions. Each shoulder
+    is a separate closed mesh, sharing its inner boundary with the road edge.
+    """
+    path = np.asarray(centerline, dtype=float)
+    values = np.asarray([road_width_m, shoulder_width_m, outer_drop_m, thickness_m], dtype=float)
+    if not np.isfinite(values).all() or np.any(values <= 0):
+        raise ValueError("road and shoulder dimensions must be finite and positive")
+    if path.ndim != 2 or path.shape[1] != 3 or len(path) < 2 or not np.isfinite(path).all():
+        raise ValueError("centerline must be a finite Nx3 array with at least two stations")
+    tangents = np.empty((len(path), 2), dtype=float)
+    for i in range(len(path)):
+        delta = path[1, :2] - path[0, :2] if i == 0 else (
+            path[-1, :2] - path[-2, :2] if i == len(path) - 1 else
+            path[i + 1, :2] - path[i - 1, :2]
+        )
+        length = float(np.linalg.norm(delta))
+        if length < 1e-7:
+            raise ValueError(f"degenerate centerline tangent at station {i}")
+        tangents[i] = delta / length
+    laterals = np.column_stack((-tangents[:, 1], tangents[:, 0]))
+    offset = road_width_m * 0.5 + shoulder_width_m * 0.5
+    bank = math.atan(outer_drop_m / shoulder_width_m)
+    result = {}
+    for side, sign in (("left", 1.0), ("right", -1.0)):
+        shoulder_path = path.copy()
+        shoulder_path[:, :2] += laterals * (sign * offset)
+        shoulder_path[:, 2] -= outer_drop_m * 0.5
+        mesh = build_road_surface_mesh(
+            shoulder_path,
+            width_m=shoulder_width_m,
+            bank_rad=-sign * bank,
+            crown_m=0.0,
+            thickness_m=thickness_m,
+            roughness_m=0.0,
+            cross_samples=3,
+        )
+        mesh.metadata.update({
+            "geometry_role": "separate_graded_roadside_shoulder",
+            "shoulder_side": side,
+            "road_width_m": float(road_width_m),
+            "shoulder_width_m": float(shoulder_width_m),
+            "outer_drop_m": float(outer_drop_m),
+            "dimensions_status": "art_blockout_assumption",
+        })
+        result[side] = mesh
+    return result
+
+
 def build_road_surface_mesh(
     centerline,
     width_m=6.5,
