@@ -118,3 +118,8 @@ Tree placement is deterministic and seeded. Provisional trees are grouped into i
 ## Rock and cut-slope art modules
 
 The roadside kit includes two additional unplaced low-poly rock forms: a fractured outcrop mass and a standalone boulder. They are closed meshes with deterministic shape variation and are exported only as art-direction modules. Their presence in the kit does not indicate a mapped rock cut, exposed bedrock, or verified roadside placement at Big Akhun. Any eventual placement must be reviewed against current imagery and the road's actual sightlines and clearance.
+
+
+## Procedural rock composition pass
+
+The assembled environment adds sparse, seeded rock outcrop and boulder clusters on both sides of the candidate road. Placements are nominally 34–118 m from the candidate centerline, use separated patches and varied scale/orientation, and sample the terrain raster for ground height. These are composition placeholders tagged `art_assumption`, not detections of real rock faces, geology, or roadside objects. Plan and oblique previews include rock markers; the combined GLB contains low-poly rock meshes. Offline tests cover deterministic placement, two-sided distribution, type/provenance and road setback.
