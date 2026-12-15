@@ -109,6 +109,7 @@ The CI pipeline also assembles a combined terrain + candidate road + provisional
 Outputs:
 - `generated/ahun_environment_blockout.glb` — combined engine-neutral scene in the shared local UTM coordinate frame.
 - `generated/ahun_environment_preview.png` — plan-view composition preview.
+- `generated/ahun_environment_3d_preview.png` — oblique terrain/road/tree-scale review image.
 - `generated/ahun_environment_report.json` — provenance, seed, placement bounds and limitations.
 
 Tree placement is deterministic and seeded. Provisional tree placeholders are scattered in irregular gaps at 16–145 m from the candidate road centerline, with all instances tagged `art_assumption`. The scatter is for composition and scale review only; the coarse DTM cannot identify individual trees or forest boundaries. No roadside barriers, walls, drainage or buildings are placed in this assembled pass. Offline tests cover determinism, provenance tags, road setbacks and prototype size ranges.
