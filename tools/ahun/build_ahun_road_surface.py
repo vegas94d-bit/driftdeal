@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Engine-neutral procedural road surface mesh with a parametric cross-section.
+
+Input centerline coordinates are local metric XYZ. Width and banking may be
+constants or one value per station. The mesh is a closed slab; visual roughness
+is deliberately optional and defaults to zero so gameplay collision can use a
+stable surface.
+"""
+from __future__ import annotations
+
+import math
+import numpy as np
+import trimesh
+
+
+def _station_values(value, count: int, name: str) -> np.ndarray:
+    values = np.asarray(value, dtype=float)
+    if values.ndim == 0:
+        values = np.full(count, float(values))
+    if values.shape != (count,) or not np.isfinite(values).all():
+        raise ValueError(f"{name} must be a finite scalar or one value per centerline point")
+    return values
+
+
+def build_road_surface_mesh(
+    centerline,
+    width_m=6.5,
+    thickness_m=0.16,
+    bank_rad=0.0,
+    crown_m=0.025,
+    roughness_m=0.0,
+    cross_samples=5,
+    seed=20261215,
+) -> trimesh.Trimesh:
+    """Build a watertight road slab with variable width, bank and crown.
+
+    bank_rad rotates the crossfall about the route tangent (positive raises
+    the left edge). crown_m raises the center relative to both edges. A small
+    deterministic roughness term may be enabled for render-only geometry.
+    """
+    path = np.asarray(centerline, dtype=float)
+    if path.ndim != 2 or path.shape[1] != 3 or len(path) < 2:
+        raise ValueError("centerline must be an Nx3 array with at least two stations")
+    if not np.isfinite(path).all():
+        raise ValueError("centerline contains non-finite coordinates")
+    if thickness_m <= 0 or crown_m < 0 or roughness_m < 0:
+        raise ValueError("thickness must be positive; crown and roughness cannot be negative")
+    if cross_samples < 3 or cross_samples % 2 == 0:
+        raise ValueError("cross_samples must be an odd integer >= 3")
+
+    count = len(path)
+    widths = _station_values(width_m, count, "width_m")
+    banks = _station_values(bank_rad, count, "bank_rad")
+    if np.any(widths <= 0) or np.any(widths > 40):
+        raise ValueError("road widths must be in (0, 40] metres")
+    if np.any(np.abs(banks) > math.radians(25)):
+        raise ValueError("bank angle exceeds the supported +/-25 degree range")
+
+    tangents = np.empty((count, 2), dtype=float)
+    for i in range(count):
+        delta = path[1, :2] - path[0, :2] if i == 0 else (
+            path[-1, :2] - path[-2, :2] if i == count - 1 else
+            path[i + 1, :2] - path[i - 1, :2]
+        )
+        length = float(np.linalg.norm(delta))
+        if length < 1e-7:
+            raise ValueError(f"degenerate centerline tangent at station {i}")
+        tangents[i] = delta / length
+
+    laterals = np.column_stack((-tangents[:, 1], tangents[:, 0]))
+    lateral_t = np.linspace(-0.5, 0.5, cross_samples)
+    rng = np.random.default_rng(seed)
+    top = np.empty((count, cross_samples, 3), dtype=float)
+    for i in range(count):
+        for j, t in enumerate(lateral_t):
+            offset = t * widths[i]
+            bank_height = math.tan(banks[i]) * offset
+            crown_height = crown_m * (1.0 - (2.0 * t) ** 2)
+            micro = float(rng.uniform(-roughness_m, roughness_m)) if roughness_m else 0.0
+            top[i, j, :2] = path[i, :2] + laterals[i] * offset
+            top[i, j, 2] = path[i, 2] + bank_height + crown_height + micro
+
+    vertices = np.vstack((top.reshape(-1, 3),
+                          (top - np.array([0.0, 0.0, thickness_m])).reshape(-1, 3)))
+    layer = count * cross_samples
+    faces = []
+
+    # Top and bottom strips.
+    for i in range(count - 1):
+        for j in range(cross_samples - 1):
+            a = i * cross_samples + j
+            b = (i + 1) * cross_samples + j
+            faces.append((a, b, b + 1, a + 1))
+            faces.append((layer + a + 1, layer + b + 1, layer + b, layer + a))
+
+    # Outer side walls along both road edges.
+    for i in range(count - 1):
+        for j in (0, cross_samples - 1):
+            a = i * cross_samples + j
+            b = (i + 1) * cross_samples + j
+            faces.append((a, layer + a, layer + b, b) if j == 0 else
+                         (a, b, layer + b, layer + a))
+
+    # End caps.
+    for j in range(cross_samples - 1):
+        a, b = j, j + 1
+        faces.append((a, b, layer + b, layer + a))
+        a = (count - 1) * cross_samples + j
+        b = a + 1
+        faces.append((a, layer + a, layer + b, b))
+
+    mesh = trimesh.Trimesh(vertices=vertices, faces=np.asarray(faces), process=True)
+    if mesh.volume < 0:
+        mesh.invert()
+    if not mesh.is_watertight:
+        raise ValueError("generated road surface is not watertight")
+    mesh.metadata.update({
+        "geometry_role": "procedural_road_surface",
+        "cross_samples": cross_samples,
+        "crown_m": float(crown_m),
+        "thickness_m": float(thickness_m),
+        "banking_profile_rad": banks.tolist(),
+        "width_profile_m": widths.tolist(),
+        "roughness_m": float(roughness_m),
+    })
+    return mesh
