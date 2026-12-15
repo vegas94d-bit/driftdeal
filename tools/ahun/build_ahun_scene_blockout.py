@@ -170,6 +170,44 @@ def generate_tree_placements(coords: np.ndarray, seed: int = SEED) -> list[dict]
             cursor += patch_length + float(rng.uniform(48.0, 118.0))
     return placements
 
+def generate_rock_placements(coords: np.ndarray, seed: int = SEED) -> list[dict]:
+    """Create sparse rock-dressing placeholders, not geological observations."""
+    rng = np.random.default_rng(seed + 901)
+    transformer = Transformer.from_crs("EPSG:4326", "EPSG:32637", always_xy=True)
+    east, north = transformer.transform(coords[:, 0], coords[:, 1])
+    xy = np.column_stack((east, north))
+    distances = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))]
+    result = []
+    for side, sign in (("left", 1.0), ("right", -1.0)):
+        cursor = float(rng.uniform(35.0, 110.0))
+        patch = 0
+        while cursor < distances[-1] - 80.0:
+            length = float(rng.uniform(45.0, 105.0))
+            patch_id = f"rock_{side}_{patch:03d}"
+            for _ in range(int(rng.integers(1, 4))):
+                along = float(np.clip(cursor + rng.uniform(0.0, length), 0, distances[-1]))
+                idx = int(np.clip(np.searchsorted(distances, along), 1, len(xy)-1))
+                span = max(distances[idx] - distances[idx-1], 1e-6)
+                t = float(np.clip((along-distances[idx-1])/span, 0, 1))
+                center = xy[idx-1]*(1-t) + xy[idx]*t
+                tangent = xy[idx]-xy[idx-1]
+                norm = float(np.linalg.norm(tangent))
+                if norm < 1e-6:
+                    continue
+                normal = np.array([-tangent[1], tangent[0]]) / norm
+                offset = float(rng.uniform(34.0, 118.0))
+                pos = center + normal*sign*offset + tangent/norm*rng.uniform(-10.0, 10.0)
+                kind = "outcrop" if rng.random() < 0.38 else "boulder"
+                scale = float(rng.uniform(0.72, 1.35) if kind == "outcrop" else rng.uniform(0.65, 1.55))
+                result.append({"x_utm": float(pos[0]), "y_utm": float(pos[1]),
+                    "route_distance_m": round(along, 1), "road_offset_m": round(offset, 1),
+                    "side": side, "patch_id": patch_id, "kind": kind, "scale": round(scale, 3),
+                    "yaw_rad": round(float(rng.uniform(0, 2*math.pi)), 4),
+                    "evidence_class": "art_assumption"})
+            cursor += length + float(rng.uniform(180.0, 360.0))
+            patch += 1
+    return result
+
 def main() -> None:
     for path in (TERRAIN_GLB, ROAD_GLB, RASTER, TERRAIN_REPORT, ROUTE):
         if not path.exists():
@@ -180,6 +218,7 @@ def main() -> None:
     feature = next(f for f in route_data["features"] if f["geometry"]["type"] == "LineString")
     coords = np.asarray(feature["geometry"]["coordinates"], dtype=float)
     placements = generate_tree_placements(coords)
+    rock_placements = generate_rock_placements(coords)
 
     scene = trimesh.Scene()
     terrain = _load_mesh(TERRAIN_GLB)
@@ -191,6 +230,7 @@ def main() -> None:
 
     inverse_transformer = Transformer.from_crs("EPSG:32637", "EPSG:4326", always_xy=True)
     trees = []
+    rocks = []
     with rasterio.open(RASTER) as ds:
         inv = ~ds.transform
         for i, item in enumerate(placements):
@@ -209,9 +249,29 @@ def main() -> None:
             mesh.apply_translation((item["x_utm"]-origin[0], item["y_utm"]-origin[1], ground))
             trees.append(mesh)
             item["z_m"] = round(ground, 2)
-    if trees:
-        forest = trimesh.util.concatenate(trees)
+        from build_ahun_roadside_kit import build_rock_outcrop
+        for i, item in enumerate(rock_placements):
+            lon, lat = inverse_transformer.transform(item["x_utm"], item["y_utm"])
+            col, row = inv * (lon, lat)
+            col -= .5
+            row -= .5
+            if not (0 <= col < ds.width-1 and 0 <= row < ds.height-1):
+                continue
+            r0, c0 = int(math.floor(row)), int(math.floor(col))
+            fr, fc = row-r0, col-c0
+            z = ds.read(1, window=((r0,r0+2),(c0,c0+2))).astype(float)
+            ground = float(z[0,0]*(1-fr)*(1-fc) + z[0,1]*(1-fr)*fc + z[1,0]*fr*(1-fc) + z[1,1]*fr*fc)
+            dims = (3.2, 2.4, 2.1) if item["kind"] == "outcrop" else (2.0, 1.6, 1.35)
+            mesh = build_rock_outcrop(seed=SEED+5000+i, width=dims[0]*item["scale"], depth=dims[1]*item["scale"], height=dims[2]*item["scale"])
+            mesh.apply_transform(trimesh.transformations.rotation_matrix(item["yaw_rad"], [0,0,1]))
+            mesh.apply_translation((item["x_utm"]-origin[0], item["y_utm"]-origin[1], ground))
+            mesh.visual.face_colors = [105, 101, 91, 255]
+            rocks.append(mesh)
+            item["z_m"] = round(ground, 2)
+    if trees:        forest = trimesh.util.concatenate(trees)
         scene.add_geometry(forest, node_name="procedural_forest_art_assumptions")
+    if rocks:
+        scene.add_geometry(trimesh.util.concatenate(rocks), node_name="procedural_rock_scatter_art_assumptions")
 
     scene.metadata.update({
         "name": "Driftdeal Big Akhun first environment blockout",
@@ -237,6 +297,9 @@ def main() -> None:
     px = [p["x_utm"]-origin[0] for p in placements if "z_m" in p]
     py = [p["y_utm"]-origin[1] for p in placements if "z_m" in p]
     ax.scatter(px, py, c=colors, s=9, alpha=.78, linewidths=0, label="procedural tree placeholders")
+    valid_rocks = [p for p in rock_placements if "z_m" in p]
+    if valid_rocks:
+        ax.scatter([p["x_utm"]-origin[0] for p in valid_rocks], [p["y_utm"]-origin[1] for p in valid_rocks], c="#77736a", marker="D", s=18, alpha=.9, label="rock placeholders")
     ax.set_aspect("equal", adjustable="datalim")
     ax.set_title("BIG AKHUN — FIRST ENVIRONMENT ASSEMBLY\nDTM30 terrain + candidate road + provisional forest scatter")
     ax.set_xlabel("Local east (m)")
@@ -277,6 +340,8 @@ def main() -> None:
             s=[max(5, p["height_m"]*1.3) for p in valid],
             alpha=.88, depthshade=True, label="provisional tree crowns"
         )
+    if valid_rocks:
+        ax3.scatter([p["x_utm"]-origin[0] for p in valid_rocks], [p["y_utm"]-origin[1] for p in valid_rocks], [p["z_m"]+0.5 for p in valid_rocks], c="#77736a", marker="D", s=[max(9, p["scale"]*15) for p in valid_rocks], alpha=.95, label="rock placeholders")
     ax3.set_title("BIG AKHUN — ENVIRONMENT BLOCKOUT / OBLIQUE REVIEW")
     ax3.set_xlabel("Local east (m)")
     ax3.set_ylabel("Local north (m)")
@@ -297,6 +362,11 @@ def main() -> None:
         "terrain_source": "GEDTM30 filtered DTM, approximately 30 m source spacing",
         "road_source": "published quaeldich GPX candidate; not yet final route survey",
         "tree_count": len(trees), "tree_placement_candidates": len(placements), "tree_seed": SEED,
+        "rock_mesh_count": len(rocks), "rock_placement_candidates": len(rock_placements),
+        "rock_patches": len({p["patch_id"] for p in rock_placements}),
+        "rocks_by_side": {side: sum(1 for p in rock_placements if p["side"] == side) for side in ("left", "right")},
+        "rocks_by_kind": {kind: sum(1 for p in rock_placements if p["kind"] == kind) for kind in ("outcrop", "boulder")},
+        "rock_evidence_class": "art_assumption",
         "forest_patches": len({p["patch_id"] for p in placements}),
         "trees_by_side": {side: sum(1 for p in placements if p["side"] == side) for side in ("left", "right")},
         "trees_by_row": {str(row): sum(1 for p in placements if p["row"] == row) for row in (1, 2)},
@@ -306,6 +376,7 @@ def main() -> None:
         "limitations": [
             "Tree species, silhouettes, density, clearings and every individual placement are art assumptions.",
             "The coarse DTM is not suitable for individual tree placement or forest-boundary detection.",
+            "Rock clusters are composition placeholders, not mapped geology or verified roadside features.",
             "No roadside barriers, walls, buildings or drainage have been placed.",
             "This is a composition and scale blockout, not a finished game environment.",
         ],
