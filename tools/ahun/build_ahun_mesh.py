@@ -153,8 +153,7 @@ def main():
     ax.plot(x, y, color="#303438", linewidth=1.4)
     ax.scatter((x[0],x[-1]), (y[0],y[-1]), c=("#38a169","#d64545"), s=32)
     ax.set_aspect("equal", adjustable="datalim")
-    ax.set_title("BIG AKHUN — GPX ROAD CENTERLINE
-10.20 km · 454 points · 10–662 m")
+    ax.set_title("BIG AKHUN — GPX ROAD CENTERLINE\\n10.20 km · 454 points · 10–662 m")
     ax.set_xlabel("Local east-west (m)")
     ax.set_ylabel("Local north-south (m)")
     ax.grid(alpha=.2)
@@ -173,8 +172,7 @@ def main():
         ax.fill(px, py, color="#45494d", label="6.5 m road slab")
         ax.plot(x[a:b+1], y[a:b+1], color="#c84b45", linewidth=1)
         ax.set_aspect("equal", adjustable="datalim")
-        ax.set_title("AHUN — ROAD WIDTH DETAIL
-1.3 km sample · width at model scale")
+        ax.set_title("AHUN — ROAD WIDTH DETAIL\\n1.3 km sample · width at model scale")
         ax.set_xlabel("Local east-west (m)")
         ax.set_ylabel("Local north-south (m)")
         ax.grid(alpha=.2)
