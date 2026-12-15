@@ -55,7 +55,7 @@ ASSET_SPECS = {
     },
     "rock_boulder_2m": {
         "evidence_class": "art_assumption",
-        "description": "Standalone angular boulder proxy for art direction review; no real placement implied.",
+        "description": "Standalone angular boulder proxy for art direction review; not a verified real-world placement.",
         "dimensions_m": [2.0, 1.6, 1.35],
         "components": ["single closed irregular low-poly boulder"],
     },
