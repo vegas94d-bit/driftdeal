@@ -10,6 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import trimesh
+from build_ahun_road_surface import build_road_surface_mesh
 import rasterio
 from pyproj import Transformer
 from scipy.ndimage import map_coordinates
@@ -55,35 +56,19 @@ def main():
         )
     elevation_delta = dem_elevation - elevation
     road_elevation = dem_elevation + ROAD_CLEARANCE_M
-    half = ROAD_WIDTH_M / 2
-    left, right = [], []
-
-    for i in range(len(coords)):
-        if i == 0:
-            dx, dy = x[1] - x[0], y[1] - y[0]
-        elif i == len(coords) - 1:
-            dx, dy = x[i] - x[i - 1], y[i] - y[i - 1]
-        else:
-            dx, dy = x[i + 1] - x[i - 1], y[i + 1] - y[i - 1]
-        length = math.hypot(dx, dy)
-        if length < 1e-7:
-            raise ValueError(f"Degenerate tangent at centerline point {i}")
-        nx, ny = -dy / length, dx / length
-        left.append((x[i] + nx * half, y[i] + ny * half, road_elevation[i]))
-        right.append((x[i] - nx * half, y[i] - ny * half, road_elevation[i]))
-
-    left, right = np.asarray(left), np.asarray(right)
-    vertices = []
-    for lpt, rpt in zip(left, right):
-        vertices.extend((lpt, rpt, lpt - (0, 0, ROAD_THICKNESS_M), rpt - (0, 0, ROAD_THICKNESS_M)))
-    faces = []
-    for i in range(len(coords) - 1):
-        a, b = 4 * i, 4 * (i + 1)
-        faces.extend(((a,b,b+1,a+1), (a+2,a+3,b+3,b+2),
-                      (a,a+2,b+2,b), (a+1,b+1,b+3,a+3)))
-    end = 4 * (len(coords) - 1)
-    faces.extend(((0,1,3,2), (end,end+2,end+3,end+1)))
-    mesh = trimesh.Trimesh(vertices=np.asarray(vertices), faces=np.asarray(faces), process=True)
+    centerline = np.column_stack((x, y, road_elevation))
+    # First production-oriented profile: constant blockout width, zero banking,
+    # subtle crowned cross-section. Per-station width/bank arrays are supported
+    # by the engine-neutral road-surface builder.
+    mesh = build_road_surface_mesh(
+        centerline,
+        width_m=ROAD_WIDTH_M,
+        thickness_m=ROAD_THICKNESS_M,
+        bank_rad=0.0,
+        crown_m=0.025,
+        roughness_m=0.0,
+        cross_samples=5,
+    )
     if mesh.volume < 0:
         mesh.invert()
     if not mesh.is_watertight:
@@ -94,7 +79,7 @@ def main():
         "source": feature.get("properties", {}).get("source"),
         "source_page": feature.get("properties", {}).get("source_page"),
         "road_width_m": ROAD_WIDTH_M,
-        "road_thickness_m": ROAD_THICKNESS_M,
+        "road_thickness_m": ROAD_THICKNESS_M,\n        "cross_section_samples": 5,\n        "crown_m": 0.025,\n        "banking": "zero in initial terrain-aligned blockout; per-station bank profile supported",
         "elevation_source": "bilinearly sampled GEDTM30 DTM + 0.15 m clearance",
         "coordinate_frame": "EPSG:32637, shared terrain local origin",
         "status": "candidate road slab draped to terrain blockout",
@@ -154,7 +139,7 @@ def main():
         "centerline_points": len(coords), "mesh_vertices": len(mesh.vertices),
         "mesh_faces": len(mesh.faces), "mesh_watertight": bool(mesh.is_watertight),
         "mesh_volume_m3": round(float(mesh.volume), 2),
-        "road_width_m": ROAD_WIDTH_M, "road_thickness_m": ROAD_THICKNESS_M,
+        "road_width_m": ROAD_WIDTH_M, "road_thickness_m": ROAD_THICKNESS_M,\n        "cross_section_samples": 5, "crown_m": 0.025, "banking": "zero in initial blockout",
         "road_clearance_above_dtm_m": ROAD_CLEARANCE_M,
         "horizontal_length_m": round(float(distance[-1]), 1),
         "gpx_elevation_min_m": float(np.min(elevation)),
