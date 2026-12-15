@@ -3,6 +3,7 @@ import numpy as np
 from validate_ahun_surface_clearance import (
     attribute_generated_stations,
     sample_piecewise_triangles,
+    summarize_clearance_by_station,
 )
 
 
@@ -25,6 +26,27 @@ class PiecewiseTriangleSamplerTests(unittest.TestCase):
         distances, indices = attribute_generated_stations(samples, profile)
         np.testing.assert_array_equal(indices, np.array([1, 2]))
         np.testing.assert_allclose(distances, np.array([np.sqrt(5.0), np.sqrt(8.0)]))
+
+    def test_summarizes_clearance_by_station_and_side(self):
+        profile = np.array([[0.0, 0.0], [10.0, 0.0], [20.0, 0.0]])
+        station_profile = [
+            {"station_index": i, "chainage_m": i * 10.0,
+             "raw_dtm_crossfall_deg": 15.0 if i == 0 else 0.0,
+             "applied_bank_deg": 12.0 if i == 0 else 0.0,
+             "banking_clamped": i == 0}
+            for i in range(3)
+        ]
+        points = np.array([[2.0, 2.0, 1.0], [2.0, -1.0, 2.0]])
+        result = summarize_clearance_by_station(
+            points, np.array([-0.2, 0.1]), profile, station_profile
+        )
+        self.assertEqual(len(result), 2)
+        self.assertEqual({item["side"] for item in result}, {"left", "right"})
+        left = next(item for item in result if item["side"] == "left")
+        self.assertEqual(left["station_index"], 0)
+        self.assertEqual(left["samples_below_minus_1cm"], 1)
+        self.assertTrue(left["banking_clamped"])
+        self.assertAlmostEqual(left["clearance_min_m"], -0.2)
 
     def test_rejects_invalid_station_profile(self):
         with self.assertRaisesRegex(ValueError, "at least two stations"):
