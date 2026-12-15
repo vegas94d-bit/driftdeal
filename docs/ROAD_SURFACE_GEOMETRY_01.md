@@ -35,7 +35,9 @@ The generator validates finite inputs, non-zero consecutive plan-view segments, 
 - zero geometric micro-roughness;
 - road elevation sampled from GEDTM30 with 0.15 m visual clearance.
 
-Width is still a blockout assumption. The present GPX/DTM data do not establish surveyed pavement edges, camber or banking.\n\nThe current pipeline also exports `ahun_shoulder_blockout.glb`: two separate 1.25 m shoulder slabs, each 0.12 m thick, with a provisional 0.12 m drop toward the outside. These values are art assumptions. The shoulder inner edges adjoin the road edges, but the shoulder tops are not yet conformed to the terrain raster; the next task is a terrain-aware transition and cut/fill solution. Per-station width and bank profiles are supported by the generator but must not be invented for the production road.
+Width is still a blockout assumption. The present GPX/DTM data do not establish surveyed pavement edges, camber or banking.
+
+The current pipeline also exports `ahun_shoulder_blockout.glb`: two separate 1.25 m shoulder slabs, each 0.12 m thick, with a provisional 0.12 m drop toward the outside. These values are art assumptions. The shoulder inner edges adjoin the road edges, but the shoulder tops are not yet conformed to the terrain raster; the next task is a terrain-aware transition and cut/fill solution. Per-station width and bank profiles are supported by the generator but must not be invented for the production road.
 
 ## Runtime and visual separation
 
