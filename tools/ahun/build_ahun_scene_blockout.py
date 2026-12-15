@@ -455,7 +455,7 @@ def main() -> None:
         "coordinate_frame": "EPSG:32637 local origin shared with terrain and road",
         "terrain_source": "GEDTM30 filtered DTM, approximately 30 m source spacing",
         "road_source": "published quaeldich GPX candidate; not yet final route survey",
-        "shoulder_source": "separate graded shoulder slabs; outer edges sampled from GEDTM30 with +0.15 m clearance; broad 30 m DTM conformity only, not surveyed edge data",
+        "shoulder_source": "separate provisional graded shoulder slabs; coarse GEDTM30 outer-edge mismatch is recorded in a separate diagnostic and does not deform the shoulder mesh",
         "tree_count": len(trees), "tree_placement_candidates": len(placements), "tree_seed": SEED,
         "rock_mesh_count": len(rocks), "rock_placement_candidates": len(rock_placements),
         "slope_mesh_count": len(slopes), "slope_placement_candidates": len(slope_placements),
