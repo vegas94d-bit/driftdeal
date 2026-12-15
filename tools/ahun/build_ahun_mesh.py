@@ -10,7 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import trimesh
-from build_ahun_road_surface import build_road_surface_mesh, resample_centerline
+from build_ahun_road_surface import (build_road_surface_mesh, resample_centerline,\n                                      build_roadside_shoulder_meshes)
 import rasterio
 from pyproj import Transformer
 from scipy.ndimage import map_coordinates
@@ -23,7 +23,7 @@ TERRAIN_RASTER = OUT / "ahun_terrain_crop.tif"
 ROAD_CLEARANCE_M = 0.15  # visual clearance above the sampled DTM
 ROAD_WIDTH_M = 6.5       # explicit blockout assumption, not a surveyed width
 ROAD_THICKNESS_M = 0.16
-ROAD_MAX_STATION_SPACING_M = 12.0
+ROAD_MAX_STATION_SPACING_M = 12.0\nSHOULDER_WIDTH_M = 1.25\nSHOULDER_OUTER_DROP_M = 0.12\nSHOULDER_THICKNESS_M = 0.12
 
 
 def main():
@@ -115,6 +115,34 @@ def main():
     scene.metadata.update(mesh.metadata)
     scene.export(glb)
 
+    # Independent graded shoulders adjoin the road edges but remain separate
+    # meshes so terrain blending and final dimensions can be revised separately.
+    shoulders = build_roadside_shoulder_meshes(
+        centerline,
+        road_width_m=ROAD_WIDTH_M,
+        shoulder_width_m=SHOULDER_WIDTH_M,
+        outer_drop_m=SHOULDER_OUTER_DROP_M,
+        thickness_m=SHOULDER_THICKNESS_M,
+    )
+    shoulder_scene = trimesh.Scene()
+    shoulder_colors = {"left": (104, 101, 91, 255), "right": (104, 101, 91, 255)}
+    for side, shoulder in shoulders.items():
+        shoulder.visual.face_colors = np.tile(
+            np.asarray(shoulder_colors[side], dtype=np.uint8), (len(shoulder.faces), 1)
+        )
+        shoulder_scene.add_geometry(shoulder, node_name=f"{side}_graded_shoulder")
+    shoulder_scene.metadata.update({
+        "name": "Ahun separate roadside shoulder blockout",
+        "road_width_m": ROAD_WIDTH_M,
+        "shoulder_width_m": SHOULDER_WIDTH_M,
+        "outer_drop_m": SHOULDER_OUTER_DROP_M,
+        "thickness_m": SHOULDER_THICKNESS_M,
+        "status": "separate provisional graded shoulder slabs; not terrain-conformed",
+        "dimensions_status": "art_blockout_assumption",
+    })
+    shoulder_glb = OUT / "ahun_shoulder_blockout.glb"
+    shoulder_scene.export(shoulder_glb)
+
     distance = np.r_[0.0, np.cumsum(np.hypot(np.diff(x), np.diff(y)))]
     fig, ax = plt.subplots(figsize=(10,8), dpi=160)
     scatter = ax.scatter(x, y, c=elevation, s=5, cmap="terrain")
@@ -166,7 +194,7 @@ def main():
         "max_station_spacing_m": ROAD_MAX_STATION_SPACING_M, "mesh_vertices": len(mesh.vertices),
         "mesh_faces": len(mesh.faces), "mesh_watertight": bool(mesh.is_watertight),
         "mesh_volume_m3": round(float(mesh.volume), 2),
-        "road_width_m": ROAD_WIDTH_M, "road_thickness_m": ROAD_THICKNESS_M,
+        "road_width_m": ROAD_WIDTH_M, "road_thickness_m": ROAD_THICKNESS_M,\n        "shoulder_glb": shoulder_glb.name, "shoulder_glb_bytes": shoulder_glb.stat().st_size,\n        "shoulder_width_m": SHOULDER_WIDTH_M, "shoulder_outer_drop_m": SHOULDER_OUTER_DROP_M,\n        "shoulder_thickness_m": SHOULDER_THICKNESS_M,\n        "shoulder_meshes_watertight": {side: bool(value.is_watertight) for side, value in shoulders.items()},\n        "shoulder_dimensions_status": "art_blockout_assumption",
         "cross_section_samples": 5, "crown_m": 0.025, "banking": "zero in initial blockout",
         "road_clearance_above_dtm_m": ROAD_CLEARANCE_M,
         "horizontal_length_m": round(float(distance[-1]), 1),
