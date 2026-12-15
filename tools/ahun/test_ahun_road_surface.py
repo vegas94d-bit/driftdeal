@@ -53,6 +53,33 @@ class RoadSurfaceMeshTests(unittest.TestCase):
             self.assertAlmostEqual(mesh.metadata["shoulder_width_m"], 1.25)
             self.assertEqual(mesh.metadata["dimensions_status"], "art_blockout_assumption")
 
+    def test_shoulder_outer_edge_conforms_to_sampled_terrain(self):
+        flat_path = self.path.copy()
+        flat_path[:, 2] = 10.0
+        shoulders = build_roadside_shoulder_meshes(
+            flat_path, road_width_m=6.5, shoulder_width_m=1.25,
+            outer_drop_m=0.12, thickness_m=0.12,
+            outer_elevation_sampler=lambda xy: np.full(len(xy), 10.4),
+        )
+        for side, mesh in shoulders.items():
+            self.assertTrue(mesh.metadata["terrain_conformed"])
+            self.assertAlmostEqual(mesh.metadata["maximum_crossfall_deg"], np.degrees(np.arctan(0.4 / 1.25)))
+            top = mesh.vertices[:len(flat_path) * 3].reshape(len(flat_path), 3, 3)
+            if side == "left":
+                np.testing.assert_allclose(top[:, 0, 2], 10.0, atol=1e-8)
+                np.testing.assert_allclose(top[:, -1, 2], 10.4, atol=1e-8)
+            else:
+                np.testing.assert_allclose(top[:, 0, 2], 10.4, atol=1e-8)
+                np.testing.assert_allclose(top[:, -1, 2], 10.0, atol=1e-8)
+
+    def test_shoulder_rejects_terrain_crossfall_above_supported_limit(self):
+        flat_path = self.path.copy()
+        flat_path[:, 2] = 10.0
+        with self.assertRaisesRegex(ValueError, "crossfall exceeds 25 degrees"):
+            build_roadside_shoulder_meshes(
+                flat_path, outer_elevation_sampler=lambda xy: np.full(len(xy), 11.0)
+            )
+
     def test_variable_width_and_bank_profiles_are_preserved(self):
         widths = np.array([6.0, 6.2, 6.5, 7.0])
         banks = np.deg2rad([0.0, 2.0, 4.0, 1.0])
