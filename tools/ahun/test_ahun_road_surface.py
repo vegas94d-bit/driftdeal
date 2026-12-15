@@ -32,6 +32,12 @@ class RoadSurfaceMeshTests(unittest.TestCase):
         self.assertEqual(mesh.metadata["cross_samples"], 5)
         self.assertAlmostEqual(mesh.metadata["width_profile_m"][0], 6.0)
 
+    def test_mesh_reports_positive_triangle_areas_and_finite_quality(self):
+        mesh = build_road_surface_mesh(self.path, width_m=6.0, crown_m=0.0)
+        self.assertGreater(mesh.metadata["minimum_triangle_area_m2"], 0.0)
+        self.assertTrue(np.isfinite(mesh.metadata["maximum_triangle_aspect_indicator"]))
+        self.assertGreaterEqual(mesh.metadata["maximum_triangle_aspect_indicator"], 1.0)
+
     def test_variable_width_and_bank_profiles_are_preserved(self):
         widths = np.array([6.0, 6.2, 6.5, 7.0])
         banks = np.deg2rad([0.0, 2.0, 4.0, 1.0])
