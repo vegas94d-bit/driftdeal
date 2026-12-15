@@ -113,3 +113,8 @@ Outputs:
 - `generated/ahun_environment_report.json` — provenance, seed, placement bounds and limitations.
 
 Tree placement is deterministic and seeded. Provisional trees are grouped into irregular patches on both sides of the candidate road, with variable patch lengths, clear gaps, one or two staggered rows, mixed silhouettes and 16–145 m nominal setbacks. Each instance records its side, row and provisional patch ID and is tagged `art_assumption`. This is a composition system, not a reconstruction of real forest boundaries: the coarse DTM cannot identify individual trees or woodland edges. No roadside barriers, walls, drainage or buildings are placed in this assembled pass. Offline tests cover determinism, two-sided/multi-row patch structure, provenance tags, road setbacks and prototype geometry.
+
+
+## Rock and cut-slope art modules
+
+The roadside kit includes two additional unplaced low-poly rock forms: a fractured outcrop mass and a standalone boulder. They are closed meshes with deterministic shape variation and are exported only as art-direction modules. Their presence in the kit does not indicate a mapped rock cut, exposed bedrock, or verified roadside placement at Big Akhun. Any eventual placement must be reviewed against current imagery and the road's actual sightlines and clearance.
