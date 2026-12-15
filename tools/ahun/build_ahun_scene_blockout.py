@@ -115,43 +115,60 @@ def _load_mesh(path: Path) -> trimesh.Trimesh:
 
 
 def generate_tree_placements(coords: np.ndarray, seed: int = SEED) -> list[dict]:
-    """Deterministic corridor scatter; every placement is explicitly provisional."""
+    """Create deterministic, patchy two-sided forest composition placeholders."""
     rng = np.random.default_rng(seed)
     transformer = Transformer.from_crs("EPSG:4326", "EPSG:32637", always_xy=True)
     east, north = transformer.transform(coords[:, 0], coords[:, 1])
     xy = np.column_stack((east, north))
     distances = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))]
-    placements = []
-    cursor = TREE_SPACING_M * 0.5
-    while cursor < distances[-1] - TREE_SPACING_M * 0.5:
-        idx = int(np.clip(np.searchsorted(distances, cursor), 1, len(xy)-1))
-        t = (cursor - distances[idx-1]) / max(distances[idx]-distances[idx-1], 1e-6)
-        center = xy[idx-1] * (1-t) + xy[idx] * t
-        tangent = xy[idx] - xy[idx-1]
-        norm = np.linalg.norm(tangent)
-        if norm < 1e-6:
-            cursor += TREE_SPACING_M
-            continue
-        normal = np.array([-tangent[1], tangent[0]]) / norm
-        # Clustered gaps create an uneven, naturalistic composition rather than a hedge.
-        if rng.random() < 0.19:
-            cursor += TREE_SPACING_M * float(rng.uniform(1.2, 2.8))
-            continue
-        side = -1.0 if rng.random() < .5 else 1.0
-        offset = float(rng.uniform(ROAD_CLEARANCE_M, MAX_OFFSET_M))
-        pos = center + normal * side * offset
-        kind = "broadleaf" if rng.random() < .24 else "conifer"
-        height = float(rng.uniform(5.2, 9.4) if kind == "conifer" else rng.uniform(4.8, 7.2))
-        placements.append({
-            "x_utm": float(pos[0]), "y_utm": float(pos[1]),
-            "height_m": round(height, 2), "kind": kind,
-            "route_distance_m": round(float(cursor), 1),
-            "road_offset_m": round(offset, 1), "side": "left" if side > 0 else "right",
-            "evidence_class": "art_assumption",
-        })
-        cursor += TREE_SPACING_M * float(rng.uniform(.72, 1.28))
-    return placements
+    placements: list[dict] = []
 
+    def sample_route(distance: float):
+        idx = int(np.clip(np.searchsorted(distances, distance), 1, len(xy) - 1))
+        span = max(distances[idx] - distances[idx - 1], 1e-6)
+        t = float(np.clip((distance - distances[idx - 1]) / span, 0.0, 1.0))
+        center = xy[idx - 1] * (1.0 - t) + xy[idx] * t
+        tangent = xy[idx] - xy[idx - 1]
+        norm = float(np.linalg.norm(tangent))
+        if norm < 1e-6:
+            return None
+        return center, np.array([-tangent[1], tangent[0]]) / norm
+
+    patch_counter = 0
+    for side_name, side_sign in (("left", 1.0), ("right", -1.0)):
+        cursor = float(rng.uniform(0.0, 65.0))
+        while cursor < distances[-1] - 35.0:
+            patch_length = float(rng.uniform(115.0, 285.0))
+            patch_id = f"{side_name}_{patch_counter:03d}"
+            patch_counter += 1
+            rows = 2 if rng.random() < 0.68 else 1
+            for row in range(rows):
+                row_distance = cursor + float(rng.uniform(-8.0, 8.0))
+                spacing = float(rng.uniform(23.0, 34.0))
+                while row_distance < min(cursor + patch_length, distances[-1] - 12.0):
+                    sampled = sample_route(max(0.0, row_distance))
+                    if sampled is not None and rng.random() > 0.12:
+                        center, normal = sampled
+                        offset = float(rng.uniform(22.0, 56.0) if row == 0
+                                       else rng.uniform(68.0, 132.0))
+                        offset = float(np.clip(offset + rng.uniform(-5.0, 5.0),
+                                               ROAD_CLEARANCE_M, MAX_OFFSET_M))
+                        tangent = np.array([normal[1], -normal[0]])
+                        pos = center + normal * side_sign * offset + tangent * rng.uniform(-7.0, 7.0)
+                        kind = "broadleaf" if rng.random() < 0.27 else "conifer"
+                        height = float(rng.uniform(5.2, 9.4) if kind == "conifer"
+                                       else rng.uniform(4.8, 7.2))
+                        placements.append({
+                            "x_utm": float(pos[0]), "y_utm": float(pos[1]),
+                            "height_m": round(height, 2), "kind": kind,
+                            "route_distance_m": round(float(row_distance), 1),
+                            "road_offset_m": round(offset, 1), "side": side_name,
+                            "row": row + 1, "patch_id": patch_id,
+                            "evidence_class": "art_assumption",
+                        })
+                    row_distance += spacing * float(rng.uniform(0.82, 1.18))
+            cursor += patch_length + float(rng.uniform(48.0, 118.0))
+    return placements
 
 def main() -> None:
     for path in (TERRAIN_GLB, ROAD_GLB, RASTER, TERRAIN_REPORT, ROUTE):
@@ -274,12 +291,17 @@ def main() -> None:
     report = {
         "status": "first assembled environment blockout",
         "glb": SCENE_GLB.name, "glb_bytes": SCENE_GLB.stat().st_size,
-        "preview": PREVIEW.name, "preview_bytes": PREVIEW.stat().st_size,\n        "preview_3d": PREVIEW_3D.name, "preview_3d_bytes": PREVIEW_3D.stat().st_size,
+        "preview": PREVIEW.name, "preview_bytes": PREVIEW.stat().st_size,
+        "preview_3d": PREVIEW_3D.name, "preview_3d_bytes": PREVIEW_3D.stat().st_size,
         "coordinate_frame": "EPSG:32637 local origin shared with terrain and road",
         "terrain_source": "GEDTM30 filtered DTM, approximately 30 m source spacing",
         "road_source": "published quaeldich GPX candidate; not yet final route survey",
         "tree_count": len(trees), "tree_placement_candidates": len(placements), "tree_seed": SEED,
-        "tree_placement": "procedural corridor scatter, 16–145 m from candidate centerline",
+        "forest_patches": len({p["patch_id"] for p in placements}),
+        "trees_by_side": {side: sum(1 for p in placements if p["side"] == side) for side in ("left", "right")},
+        "trees_by_row": {str(row): sum(1 for p in placements if p["row"] == row) for row in (1, 2)},
+        "trees_by_species": {kind: sum(1 for p in placements if p["kind"] == kind) for kind in ("conifer", "broadleaf")},
+        "tree_placement": "irregular two-sided patch scatter, 16–145 m from candidate centerline",
         "tree_evidence_class": "art_assumption",
         "limitations": [
             "Tree species, silhouettes, density, clearings and every individual placement are art assumptions.",
