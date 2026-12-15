@@ -43,9 +43,12 @@ def build_road_surface_mesh(
         raise ValueError("centerline must be an Nx3 array with at least two stations")
     if not np.isfinite(path).all():
         raise ValueError("centerline contains non-finite coordinates")
+    dimensions = np.asarray([thickness_m, crown_m, roughness_m], dtype=float)
+    if not np.isfinite(dimensions).all():
+        raise ValueError("thickness, crown and roughness must be finite")
     if thickness_m <= 0 or crown_m < 0 or roughness_m < 0:
         raise ValueError("thickness must be positive; crown and roughness cannot be negative")
-    if cross_samples < 3 or cross_samples % 2 == 0:
+    if not isinstance(cross_samples, (int, np.integer)) or cross_samples < 3 or cross_samples % 2 == 0:
         raise ValueError("cross_samples must be an odd integer >= 3")
 
     count = len(path)
