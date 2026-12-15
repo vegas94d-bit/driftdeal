@@ -35,7 +35,8 @@ For detailed cut/fill and terrain-conformed shoulder geometry, use a local DEM/D
 
 ## Geometry rules
 
-- Keep road slab, shoulders, terrain and future cut/fill transition meshes separate.\n- Shoulder conflict zones are excluded locally and listed in the mesh metadata; do not bridge them with overlapping triangles.
+- Keep road slab, shoulders, terrain and future cut/fill transition meshes separate.
+- Shoulder conflict zones are excluded locally and listed in the mesh metadata; do not bridge them with overlapping triangles.
 - Do not silently clamp an excessive terrain crossfall and claim a conforming edge.
 - Do not deform the candidate road centerline to compensate for DTM error.
 - Do not place retaining walls, guardrails or drainage from these screening points alone.
