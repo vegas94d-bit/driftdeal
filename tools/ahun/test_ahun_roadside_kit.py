@@ -13,8 +13,8 @@ class RoadsideKitTests(unittest.TestCase):
         for spec in build_ahun_roadside_kit.ASSET_SPECS.values():
             self.assertEqual(spec["evidence_class"], "art_assumption")
 
-    def test_kit_contains_six_distinct_module_families(self):
-        self.assertEqual(len(build_ahun_roadside_kit.ASSET_SPECS), 6)
+    def test_kit_contains_seven_distinct_module_families(self):
+        self.assertEqual(len(build_ahun_roadside_kit.ASSET_SPECS), 7)
         self.assertIn("reflector tabs", build_ahun_roadside_kit.ASSET_SPECS["guardrail_proxy_4m"]["components"])
         self.assertIn("panel joints", build_ahun_roadside_kit.ASSET_SPECS["concrete_retaining_wall_4m"]["components"])
         self.assertIn("inner bed", build_ahun_roadside_kit.ASSET_SPECS["drainage_channel_4m"]["components"])
@@ -39,6 +39,7 @@ class RoadsideKitTests(unittest.TestCase):
         mesh = build_ahun_roadside_kit.build_rock_slope_segment(seed=109)
         self.assertTrue(mesh.is_watertight)
         self.assertTrue(mesh.is_winding_consistent)
+        self.assertGreater(float(mesh.volume), 0.0)
         self.assertAlmostEqual(float(mesh.extents[0]), 12.0, delta=1.0)
         self.assertAlmostEqual(float(mesh.extents[1]), 5.0, delta=0.5)
         self.assertGreater(float(mesh.extents[2]), 4.0)
