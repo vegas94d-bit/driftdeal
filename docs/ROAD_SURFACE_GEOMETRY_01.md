@@ -37,7 +37,7 @@ The generator validates finite inputs, non-zero consecutive plan-view segments, 
 
 Width is still a blockout assumption. The present GPX/DTM data do not establish surveyed pavement edges, camber or banking.
 
-The current pipeline also exports `ahun_shoulder_blockout.glb`: two separate shoulder slabs up to 1.25 m wide, each 0.12 m thick, with a provisional 0.12 m drop toward the outside. The width is reduced independently per side if the full offset footprint self-intersects; the actual width is recorded in the mesh report. These values are art assumptions. The shoulder inner edges adjoin the road edges, but the shoulder tops are not yet conformed to the terrain raster; the next task is a terrain-aware transition and cut/fill solution. Per-station width and bank profiles are supported by the generator but must not be invented for the production road.
+The current pipeline also exports `ahun_shoulder_blockout.glb`: two separate shoulder slabs up to 1.25 m wide and 0.12 m thick. The inner edge follows the road edge; the outer edge is sampled from GEDTM30 and receives the same 0.15 m visual clearance as the road. Per-station crossfall is derived from those two elevations, and slopes beyond the generator's 25-degree limit fail explicitly rather than being flattened. Width may be reduced independently per side to avoid plan-view footprint intersections. This is broad conformity to a roughly 30 m DTM, not surveyed pavement-edge geometry or a detailed cut/fill solution; all dimensions remain art assumptions. Per-station width and bank profiles are supported by the generator but must not be invented for the production road.
 
 ## Runtime and visual separation
 
@@ -54,6 +54,6 @@ The current pipeline also exports `ahun_shoulder_blockout.glb`: two separate sho
 - Add station-level profile data and preview cross-sections through tight bends.
 - Plan-view footprint self-intersection and tight-hairpin folding checks are implemented and covered by offline tests.
 - 3D triangle area and aspect-indicator checks are implemented; the current footprint check remains a plan-view guard, not a full 3D collision or terrain-clearance proof.
-- Next: use a higher-resolution terrain/road-edge source to build terrain-conformed shoulders and cut/fill transitions. The present 30 m DTM cannot justify metre-scale edge elevations.
+- Next: use a higher-resolution terrain/road-edge source to replace the broad DTM shoulder sampling and build explicit cut/fill transitions. The present 30 m DTM cannot justify metre-scale edge elevations or detailed roadside grades.
 - Add curvature-aware subdivision/smoothing only where supported by source geometry; do not smooth away measured route bends.
 - Export the same parameters to UE5 and compare the imported mesh against the engine-neutral GLB.
