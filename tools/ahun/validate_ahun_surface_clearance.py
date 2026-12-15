@@ -86,6 +86,48 @@ def attribute_generated_stations(points_xy, profile_xy):
     return np.asarray(distances, dtype=float), np.asarray(indices, dtype=int)
 
 
+def summarize_clearance_by_station(points, clearance, profile_xy, station_profile):
+    """Aggregate clearance samples by nearest generated station and road side."""
+    points = np.asarray(points, dtype=float)
+    clearance = np.asarray(clearance, dtype=float)
+    distances, indices = attribute_generated_stations(points[:, :2], profile_xy)
+    tangents = np.empty_like(profile_xy)
+    tangents[0] = profile_xy[1] - profile_xy[0]
+    tangents[-1] = profile_xy[-1] - profile_xy[-2]
+    if len(profile_xy) > 2:
+        tangents[1:-1] = profile_xy[2:] - profile_xy[:-2]
+    lengths = np.linalg.norm(tangents, axis=1)
+    if np.any(lengths < 1e-9):
+        raise ValueError("Generated station profile contains a degenerate tangent")
+    normals = np.column_stack((-tangents[:, 1], tangents[:, 0])) / lengths[:, None]
+    lateral = np.einsum("ij,ij->i", points[:, :2] - profile_xy[indices], normals[indices])
+    sides = np.where(lateral >= 0.0, "left", "right")
+
+    summaries = []
+    for station_index in np.unique(indices):
+        for side in ("left", "right"):
+            mask = (indices == station_index) & (sides == side)
+            if not np.any(mask):
+                continue
+            gaps = clearance[mask]
+            station = station_profile[int(station_index)]
+            summaries.append({
+                "station_index": int(station_index),
+                "chainage_m": float(station["chainage_m"]),
+                "side": side,
+                "sample_count": int(len(gaps)),
+                "samples_below_minus_1cm": int(np.count_nonzero(gaps < NEGATIVE_TOLERANCE_M)),
+                "clearance_min_m": float(np.min(gaps)),
+                "clearance_p05_m": float(np.percentile(gaps, 5)),
+                "clearance_median_m": float(np.median(gaps)),
+                "nearest_station_distance_max_m": float(np.max(distances[mask])),
+                "raw_dtm_crossfall_deg": float(station["raw_dtm_crossfall_deg"]),
+                "applied_bank_deg": float(station["applied_bank_deg"]),
+                "banking_clamped": bool(station["banking_clamped"]),
+            })
+    return summaries
+
+
 def mesh_top_samples(mesh: trimesh.Trimesh):
     if len(mesh.faces) == 0:
         return np.empty((0, 3), dtype=float)
@@ -209,8 +251,12 @@ def main():
                     "applied_bank_deg_at_station": float(profile_station["applied_bank_deg"]),
                     "banking_clamped_at_station": bool(profile_station["banking_clamped"]),
                 })
+            station_summary = summarize_clearance_by_station(
+                valid_points, clearance, profile_xy, station_profile
+            )
             results[label] = {
                 "status": "sampled",
+                "station_clearance_summary": station_summary,
                 "sample_count": int(len(clearance)),
                 "invalid_outside_grid": int((~valid).sum()),
                 "clearance_min_m": float(np.min(clearance)),
