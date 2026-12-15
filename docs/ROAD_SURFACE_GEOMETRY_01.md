@@ -1,0 +1,53 @@
+# Driftdeal — procedural road surface geometry 01
+
+Status: engine-neutral generator integrated into the Ahun blockout. Initial numeric values are explicit art/blockout assumptions, not surveyed road measurements.
+
+## Layer architecture
+
+1. Terrain remains the base elevation surface.
+2. A separate closed road slab is generated from a local metric XYZ centerline.
+3. The road cross-section is parameterized independently of the terrain mesh.
+4. Roadside shoulders, cut/fill transitions, barriers and drainage remain separate layers.
+5. Asphalt appearance (aggregate, wear, rubber, cracks, patches and markings) is a material/decal layer, not baked into the collision profile.
+
+## Geometry generator
+
+`tools/ahun/build_ahun_road_surface.py` builds an engine-neutral watertight mesh. Inputs:
+- centerline: Nx3 local metric coordinates;
+- width: scalar or per-station array;
+- banking: scalar or per-station angle array (positive raises the left edge);
+- crown: center height relative to the road edges;
+- thickness: slab depth;
+- optional deterministic micro-roughness for render-only use;
+- odd number of cross-section samples.
+
+The generator validates finite inputs, station tangents, width limits, bank limits and closed topology. The same source parameters can later feed an Unreal spline/mesh component or another runtime implementation.
+
+## Current Ahun integration
+
+`tools/ahun/build_ahun_mesh.py` now calls the independent generator. The current blockout deliberately uses:
+- 6.5 m constant width;
+- 0.16 m slab thickness;
+- five cross-section samples;
+- 0.025 m crown;
+- zero banking;
+- zero geometric micro-roughness;
+- road elevation sampled from GEDTM30 with 0.15 m visual clearance.
+
+Width is still a blockout assumption. The present GPX/DTM data do not establish surveyed pavement edges, camber or banking. Per-station width and bank profiles are supported by the generator but must not be invented for the production road.
+
+## Runtime and visual separation
+
+- Collision should use a stable road surface without stochastic micro-roughness.
+- Fine asphalt grain, cracks, patches and rubber should be shader/decal detail.
+- Larger physical defects should be authored as explicit geometry or collision modifications with bounded dimensions.
+- The rendered road and vehicle collision surface must share the same centerline, width and cross-section profile.
+- Terrain blending and cut/fill should be solved around the road; do not deform the road to hide coarse DTM errors.
+
+## Next validation
+
+- Compare the road edges against aerial imagery or measured widths.
+- Derive bank/camber profiles only from reliable cross-section data or deliberately approved art direction.
+- Add station-level profile data and preview cross-sections through tight bends.
+- Check self-intersection and inner-edge folding at hairpins.
+- Export the same parameters to UE5 and compare the imported mesh against the engine-neutral GLB.
