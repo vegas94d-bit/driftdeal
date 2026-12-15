@@ -35,6 +35,15 @@ class RoadsideKitTests(unittest.TestCase):
             self.assertEqual(spec["evidence_class"], "art_assumption")
             self.assertIn("not", spec["description"])
 
+    def test_large_rock_slope_is_closed_and_bounded(self):
+        mesh = build_ahun_roadside_kit.build_rock_slope_segment(seed=109)
+        self.assertTrue(mesh.is_watertight)
+        self.assertTrue(mesh.is_winding_consistent)
+        self.assertAlmostEqual(float(mesh.extents[0]), 12.0, delta=1.0)
+        self.assertAlmostEqual(float(mesh.extents[1]), 5.0, delta=0.5)
+        self.assertGreater(float(mesh.extents[2]), 4.0)
+        self.assertLessEqual(float(mesh.extents[2]), 6.0)
+
     def test_invalid_dimensions_are_rejected(self):
         invalid = {
             "bad_asset": {
