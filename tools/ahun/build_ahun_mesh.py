@@ -10,7 +10,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import trimesh
-from build_ahun_road_surface import (build_road_surface_mesh, resample_centerline,\n                                      build_roadside_shoulder_meshes)
+from build_ahun_road_surface import (build_road_surface_mesh, resample_centerline,
+                                      build_roadside_shoulder_meshes)
 import rasterio
 from pyproj import Transformer
 from scipy.ndimage import map_coordinates
@@ -23,7 +24,10 @@ TERRAIN_RASTER = OUT / "ahun_terrain_crop.tif"
 ROAD_CLEARANCE_M = 0.15  # visual clearance above the sampled DTM
 ROAD_WIDTH_M = 6.5       # explicit blockout assumption, not a surveyed width
 ROAD_THICKNESS_M = 0.16
-ROAD_MAX_STATION_SPACING_M = 12.0\nSHOULDER_WIDTH_M = 1.25\nSHOULDER_OUTER_DROP_M = 0.12\nSHOULDER_THICKNESS_M = 0.12
+ROAD_MAX_STATION_SPACING_M = 12.0
+SHOULDER_WIDTH_M = 1.25
+SHOULDER_OUTER_DROP_M = 0.12
+SHOULDER_THICKNESS_M = 0.12
 
 
 def main():
@@ -149,7 +153,8 @@ def main():
     ax.plot(x, y, color="#303438", linewidth=1.4)
     ax.scatter((x[0],x[-1]), (y[0],y[-1]), c=("#38a169","#d64545"), s=32)
     ax.set_aspect("equal", adjustable="datalim")
-    ax.set_title("BIG AKHUN — GPX ROAD CENTERLINE\n10.20 km · 454 points · 10–662 m")
+    ax.set_title("BIG AKHUN — GPX ROAD CENTERLINE
+10.20 km · 454 points · 10–662 m")
     ax.set_xlabel("Local east-west (m)")
     ax.set_ylabel("Local north-south (m)")
     ax.grid(alpha=.2)
@@ -168,7 +173,8 @@ def main():
         ax.fill(px, py, color="#45494d", label="6.5 m road slab")
         ax.plot(x[a:b+1], y[a:b+1], color="#c84b45", linewidth=1)
         ax.set_aspect("equal", adjustable="datalim")
-        ax.set_title("AHUN — ROAD WIDTH DETAIL\n1.3 km sample · width at model scale")
+        ax.set_title("AHUN — ROAD WIDTH DETAIL
+1.3 km sample · width at model scale")
         ax.set_xlabel("Local east-west (m)")
         ax.set_ylabel("Local north-south (m)")
         ax.grid(alpha=.2)
@@ -194,7 +200,12 @@ def main():
         "max_station_spacing_m": ROAD_MAX_STATION_SPACING_M, "mesh_vertices": len(mesh.vertices),
         "mesh_faces": len(mesh.faces), "mesh_watertight": bool(mesh.is_watertight),
         "mesh_volume_m3": round(float(mesh.volume), 2),
-        "road_width_m": ROAD_WIDTH_M, "road_thickness_m": ROAD_THICKNESS_M,\n        "shoulder_glb": shoulder_glb.name, "shoulder_glb_bytes": shoulder_glb.stat().st_size,\n        "shoulder_width_m": SHOULDER_WIDTH_M, "shoulder_outer_drop_m": SHOULDER_OUTER_DROP_M,\n        "shoulder_thickness_m": SHOULDER_THICKNESS_M,\n        "shoulder_meshes_watertight": {side: bool(value.is_watertight) for side, value in shoulders.items()},\n        "shoulder_dimensions_status": "art_blockout_assumption",
+        "road_width_m": ROAD_WIDTH_M, "road_thickness_m": ROAD_THICKNESS_M,
+        "shoulder_glb": shoulder_glb.name, "shoulder_glb_bytes": shoulder_glb.stat().st_size,
+        "shoulder_width_m": SHOULDER_WIDTH_M, "shoulder_outer_drop_m": SHOULDER_OUTER_DROP_M,
+        "shoulder_thickness_m": SHOULDER_THICKNESS_M,
+        "shoulder_meshes_watertight": {side: bool(value.is_watertight) for side, value in shoulders.items()},
+        "shoulder_dimensions_status": "art_blockout_assumption",
         "cross_section_samples": 5, "crown_m": 0.025, "banking": "zero in initial blockout",
         "road_clearance_above_dtm_m": ROAD_CLEARANCE_M,
         "horizontal_length_m": round(float(distance[-1]), 1),
