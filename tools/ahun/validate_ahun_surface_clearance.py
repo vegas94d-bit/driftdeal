@@ -58,7 +58,17 @@ def load_meshes(path: Path):
     loaded = trimesh.load(path, force="scene", process=False)
     if isinstance(loaded, trimesh.Trimesh):
         return [loaded]
-    return [g for g in loaded.geometry.values() if isinstance(g, trimesh.Trimesh)]
+    meshes = []
+    # Apply node world transforms: GLB geometry may not be stored in world space.
+    for node_name in loaded.graph.nodes_geometry:
+        transform, geometry_name = loaded.graph.get(node_name)
+        geometry = loaded.geometry[geometry_name]
+        if not isinstance(geometry, trimesh.Trimesh):
+            continue
+        mesh = geometry.copy()
+        mesh.apply_transform(transform)
+        meshes.append(mesh)
+    return meshes
 
 
 def mesh_top_samples(mesh: trimesh.Trimesh):
@@ -77,10 +87,12 @@ def main():
         raise FileNotFoundError("Build the terrain and road meshes before clearance screening")
     terrain_report = json.loads(TERRAIN_REPORT.read_text(encoding="utf-8"))
     origin = terrain_report["local_origin_utm_m"]
-    to_geo = Transformer.from_crs("EPSG:32637", "EPSG:4326", always_xy=True)
     results = {}
     with rasterio.open(RASTER) as ds:
         z = ds.read(1).astype(float)
+        if ds.crs is None:
+            raise ValueError("Terrain raster has no CRS")
+        to_raster_crs = Transformer.from_crs("EPSG:32637", ds.crs, always_xy=True)
         inv = ~ds.transform
         for label, path in MESHES.items():
             if not path.exists():
@@ -95,8 +107,8 @@ def main():
             points = np.vstack(samples)
             east = points[:, 0] + float(origin[0])
             north = points[:, 1] + float(origin[1])
-            lon, lat = to_geo.transform(east, north)
-            pixels = [inv * (float(x), float(y)) for x, y in zip(lon, lat)]
+            raster_x, raster_y = to_raster_crs.transform(east, north)
+            pixels = [inv * (float(x), float(y)) for x, y in zip(raster_x, raster_y)]
             cols = np.asarray([p[0] - 0.5 for p in pixels])
             rows = np.asarray([p[1] - 0.5 for p in pixels])
             ground, valid = sample_piecewise_triangles(z, rows, cols)
