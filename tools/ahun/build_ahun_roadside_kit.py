@@ -116,6 +116,13 @@ def build_rock_slope_segment(seed: int = 1, length: float = 12.0, depth: float =
     for front, back in ((0, per_side), (2*(count-1), per_side+2*(count-1))):
         faces.extend([(front, front+1, back+1), (front, back+1, back)])
     mesh = trimesh.Trimesh(vertices=np.asarray(vertices), faces=np.asarray(faces), process=True)
+    # The front/back and end-cap faces are assembled from different strips;
+    # normalize winding before exporting so the closed shell has a consistent
+    # outward orientation (important for back-face culling and normal maps).
+    trimesh.repair.fix_winding(mesh)
+    trimesh.repair.fix_normals(mesh, multibody=True)
+    if not mesh.is_watertight or not mesh.is_winding_consistent or mesh.volume <= 0:
+        raise ValueError("Rock-slope module must be a closed, consistently wound solid")
     mesh.visual.face_colors = [105, 101, 91, 255]
     return mesh
 
