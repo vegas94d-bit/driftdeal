@@ -164,6 +164,35 @@ def main():
         for i in np.flatnonzero(np.abs(raw_crossfall_deg) > 12.0)
     ]
 
+    # Persist the exact resampled station frame so clearance diagnostics can
+    # attribute mesh intersections to the same stations used to build banking.
+    to_geo_profile = Transformer.from_crs("EPSG:32637", "EPSG:4326", always_xy=True)
+    profile_east = centerline[:, 0] + float(origin[0])
+    profile_north = centerline[:, 1] + float(origin[1])
+    profile_lon, profile_lat = to_geo_profile.transform(profile_east, profile_north)
+    station_profile = {
+        "coordinate_frame": "EPSG:32637, shared terrain local origin",
+        "station_spacing_max_m": ROAD_MAX_STATION_SPACING_M,
+        "stations": [
+            {
+                "station_index": int(i),
+                "chainage_m": float(station_chainage_m[i]),
+                "local_x_m": float(centerline[i, 0]),
+                "local_y_m": float(centerline[i, 1]),
+                "centerline_z_m": float(centerline[i, 2]),
+                "longitude": float(profile_lon[i]),
+                "latitude": float(profile_lat[i]),
+                "raw_dtm_crossfall_deg": float(raw_crossfall_deg[i]),
+                "applied_bank_deg": float(np.rad2deg(bank_profile[i])),
+                "banking_clamped": bool(abs(raw_crossfall_deg[i]) > 12.0),
+            }
+            for i in range(len(centerline))
+        ],
+    }
+    (OUT / "ahun_road_station_profile.json").write_text(
+        json.dumps(station_profile, indent=2), encoding="utf-8"
+    )
+
     mesh = build_road_surface_mesh(
         centerline,
         width_m=ROAD_WIDTH_M,
