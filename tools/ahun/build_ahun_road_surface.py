@@ -110,12 +110,14 @@ def build_roadside_shoulder_meshes(
     shoulder_width_m: float = 1.25,
     outer_drop_m: float = 0.12,
     thickness_m: float = 0.12,
+    outer_elevation_sampler=None,
 ) -> dict[str, trimesh.Trimesh]:
-    """Build separate left/right graded shoulder slabs adjoining road edges.
+    """Build separate shoulder slabs; optionally conform their outer edges to terrain.
 
-    A global width fallback is used per side: on tight route geometry the
-    shoulder narrows until its complete footprint no longer self-intersects.
-    All dimensions remain provisional art/blockout assumptions.
+    outer_elevation_sampler receives an Nx2 array of outer-edge XY positions
+    and must return N terrain elevations in metres. Without it, a provisional
+    constant outer drop is used. Terrain slopes above the road builder's
+    supported 25-degree crossfall are rejected rather than silently flattened.
     """
     path = np.asarray(centerline, dtype=float)
     values = np.asarray([road_width_m, shoulder_width_m, outer_drop_m, thickness_m], dtype=float)
@@ -146,16 +148,39 @@ def build_roadside_shoulder_meshes(
     for side, sign in (("left", 1.0), ("right", -1.0)):
         last_error = None
         for effective_width in candidates:
-            offset = road_width_m * 0.5 + effective_width * 0.5
-            shoulder_path = path.copy()
-            shoulder_path[:, :2] += laterals * (sign * offset)
-            shoulder_path[:, 2] -= outer_drop_m * 0.5
-            bank = math.atan(outer_drop_m / effective_width)
+            inner_offset = road_width_m * 0.5
+            outer_offset = inner_offset + effective_width
+            inner_xy = path[:, :2] + laterals * (sign * inner_offset)
+            outer_xy = path[:, :2] + laterals * (sign * outer_offset)
+            inner_z = path[:, 2].copy()
+            if outer_elevation_sampler is None:
+                outer_z = inner_z - outer_drop_m
+                terrain_conformed = False
+            else:
+                outer_z = np.asarray(outer_elevation_sampler(outer_xy), dtype=float)
+                if outer_z.shape != (len(path),) or not np.isfinite(outer_z).all():
+                    raise ValueError(
+                        f"{side} outer_elevation_sampler must return {len(path)} finite elevations"
+                    )
+                terrain_conformed = True
+            crossfall = sign * (outer_z - inner_z) / effective_width
+            banks = np.arctan(crossfall)
+            if np.any(np.abs(banks) > math.radians(25.0)):
+                station = int(np.argmax(np.abs(banks)))
+                angle = math.degrees(float(banks[station]))
+                raise ValueError(
+                    f"{side} shoulder terrain crossfall exceeds 25 degrees at "
+                    f"station {station} ({angle:.2f} deg); needs a cut/fill transition"
+                )
+            shoulder_path = np.column_stack((
+                (inner_xy + outer_xy) * 0.5,
+                (inner_z + outer_z) * 0.5,
+            ))
             try:
                 mesh = build_road_surface_mesh(
                     shoulder_path,
                     width_m=effective_width,
-                    bank_rad=-sign * bank,
+                    bank_rad=banks,
                     crown_m=0.0,
                     thickness_m=thickness_m,
                     roughness_m=0.0,
@@ -172,7 +197,9 @@ def build_roadside_shoulder_meshes(
                 "road_width_m": float(road_width_m),
                 "requested_shoulder_width_m": float(shoulder_width_m),
                 "shoulder_width_m": float(effective_width),
-                "outer_drop_m": float(outer_drop_m),
+                "outer_drop_m": float(np.max(np.abs(outer_z - inner_z))),
+                "terrain_conformed": terrain_conformed,
+                "maximum_crossfall_deg": float(np.max(np.abs(np.rad2deg(banks)))),
                 "dimensions_status": "art_blockout_assumption",
                 "width_adapted_for_clearance": bool(effective_width < shoulder_width_m),
             })
