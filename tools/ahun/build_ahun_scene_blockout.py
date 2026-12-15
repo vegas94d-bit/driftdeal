@@ -381,8 +381,7 @@ def main() -> None:
     if valid_rocks:
         ax.scatter([p["x_utm"]-origin[0] for p in valid_rocks], [p["y_utm"]-origin[1] for p in valid_rocks], c="#77736a", marker="D", s=18, alpha=.9, label="rock placeholders")
     ax.set_aspect("equal", adjustable="datalim")
-    ax.set_title("BIG AKHUN — FIRST ENVIRONMENT ASSEMBLY
-DTM30 terrain + candidate road + provisional forest scatter")
+    ax.set_title("BIG AKHUN — FIRST ENVIRONMENT ASSEMBLY\\nDTM30 terrain + candidate road + provisional forest scatter")
     ax.set_xlabel("Local east (m)")
     ax.set_ylabel("Local north (m)")
     ax.legend(loc="best")
