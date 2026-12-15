@@ -47,6 +47,16 @@ class RoadSurfaceMeshTests(unittest.TestCase):
         top = mesh.vertices[:len(self.path) * 5].reshape(len(self.path), 5, 3)
         np.testing.assert_allclose(top[:, 2, 2], self.path[:, 2], atol=1e-8)
 
+    def test_rejects_inner_edge_fold_on_tight_hairpin(self):
+        hairpin = np.array([
+            [0.0, 0.0, 0.0],
+            [10.0, 0.0, 0.0],
+            [10.0, 2.0, 0.0],
+            [0.0, 2.0, 0.0],
+        ])
+        with self.assertRaisesRegex(ValueError, "road boundary self-intersects"):
+            build_road_surface_mesh(hairpin, width_m=6.0, crown_m=0.0)
+
     def test_seeded_visual_roughness_is_deterministic(self):
         a = build_road_surface_mesh(self.path, roughness_m=0.004, seed=12)
         b = build_road_surface_mesh(self.path, roughness_m=0.004, seed=12)
