@@ -1,4 +1,5 @@
 name: Ahun geometry pipeline checks
+# Includes the high-resolution DEM intake validator and offline tests.
 
 on:
   push:
