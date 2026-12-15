@@ -260,6 +260,14 @@ def main():
         "thickness_m": SHOULDER_THICKNESS_M,
         "status": "separate provisional graded shoulder slabs; coarse DTM sampled separately for cut-fill screening only",
         "dimensions_status": "art_blockout_assumption",
+        "omitted_station_ranges_by_side": {
+            side: (value.metadata["omitted_station_ranges"] if value is not None else [])
+            for side, value in shoulders.items()
+        },
+        "mesh_piece_count_by_side": {
+            side: (value.metadata["mesh_piece_count"] if value is not None else 0)
+            for side, value in shoulders.items()
+        },
     })
     shoulder_glb = OUT / "ahun_shoulder_blockout.glb"
     shoulder_scene.export(shoulder_glb)
@@ -323,7 +331,7 @@ def main():
         "mesh_volume_m3": round(float(mesh.volume), 2),
         "road_width_m": ROAD_WIDTH_M, "road_thickness_m": ROAD_THICKNESS_M,
         "shoulder_glb": shoulder_glb.name, "shoulder_glb_bytes": shoulder_glb.stat().st_size,
-        "shoulder_width_m_by_side": {side: value.metadata["shoulder_width_m"] for side, value in shoulders.items()}, "shoulder_outer_drop_m": SHOULDER_OUTER_DROP_M,
+        "shoulder_width_m_by_side": shoulder_widths, "shoulder_outer_drop_m": SHOULDER_OUTER_DROP_M,
         "shoulder_thickness_m": SHOULDER_THICKNESS_M,
         "shoulder_meshes_watertight": {side: (bool(value.is_watertight) if value is not None else None) for side, value in shoulders.items()},
         "shoulder_dimensions_status": "art_blockout_assumption",
@@ -334,6 +342,14 @@ def main():
         "shoulder_terrain_stations_over_25deg": {side: value["stations_over_25deg"] for side, value in shoulder_terrain_diagnostics.items()},
         "shoulder_maximum_crossfall_deg": {side: (value.metadata["maximum_crossfall_deg"] if value is not None else None) for side, value in shoulders.items()},
         "shoulder_omitted_sides": [side for side, value in shoulders.items() if value is None],
+        "shoulder_omitted_station_ranges_by_side": {
+            side: (value.metadata["omitted_station_ranges"] if value is not None else [])
+            for side, value in shoulders.items()
+        },
+        "shoulder_mesh_piece_count_by_side": {
+            side: (value.metadata["mesh_piece_count"] if value is not None else 0)
+            for side, value in shoulders.items()
+        },
         "cross_section_samples": 5, "crown_m": 0.025, "banking": "zero in initial blockout",
         "road_clearance_above_dtm_m": ROAD_CLEARANCE_M,
         "horizontal_length_m": round(float(distance[-1]), 1),
