@@ -23,7 +23,8 @@ from pyproj import Transformer
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "locations/ahun/generated"
 TERRAIN_GLB = OUT / "ahun_terrain_blockout.glb"
-ROAD_GLB = OUT / "ahun_road_blockout.glb"\nSHOULDER_GLB = OUT / "ahun_shoulder_blockout.glb"
+ROAD_GLB = OUT / "ahun_road_blockout.glb"
+SHOULDER_GLB = OUT / "ahun_shoulder_blockout.glb"
 RASTER = OUT / "ahun_terrain_crop.tif"
 TERRAIN_REPORT = OUT / "ahun_terrain_report.json"
 ROUTE = OUT / "route.geojson"
@@ -380,7 +381,8 @@ def main() -> None:
     if valid_rocks:
         ax.scatter([p["x_utm"]-origin[0] for p in valid_rocks], [p["y_utm"]-origin[1] for p in valid_rocks], c="#77736a", marker="D", s=18, alpha=.9, label="rock placeholders")
     ax.set_aspect("equal", adjustable="datalim")
-    ax.set_title("BIG AKHUN — FIRST ENVIRONMENT ASSEMBLY\nDTM30 terrain + candidate road + provisional forest scatter")
+    ax.set_title("BIG AKHUN — FIRST ENVIRONMENT ASSEMBLY
+DTM30 terrain + candidate road + provisional forest scatter")
     ax.set_xlabel("Local east (m)")
     ax.set_ylabel("Local north (m)")
     ax.legend(loc="best")
@@ -453,7 +455,8 @@ def main() -> None:
         "preview_3d": PREVIEW_3D.name, "preview_3d_bytes": PREVIEW_3D.stat().st_size,
         "coordinate_frame": "EPSG:32637 local origin shared with terrain and road",
         "terrain_source": "GEDTM30 filtered DTM, approximately 30 m source spacing",
-        "road_source": "published quaeldich GPX candidate; not yet final route survey",\n        "shoulder_source": "separate 1.25 m graded shoulder slabs, 0.12 m outer drop; art blockout assumptions, not terrain-conformed",
+        "road_source": "published quaeldich GPX candidate; not yet final route survey",
+        "shoulder_source": "separate 1.25 m graded shoulder slabs, 0.12 m outer drop; art blockout assumptions, not terrain-conformed",
         "tree_count": len(trees), "tree_placement_candidates": len(placements), "tree_seed": SEED,
         "rock_mesh_count": len(rocks), "rock_placement_candidates": len(rock_placements),
         "slope_mesh_count": len(slopes), "slope_placement_candidates": len(slope_placements),
