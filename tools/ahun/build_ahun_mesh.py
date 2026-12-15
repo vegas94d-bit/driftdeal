@@ -182,7 +182,7 @@ def main():
     ax.plot(x, y, color="#303438", linewidth=1.4)
     ax.scatter((x[0],x[-1]), (y[0],y[-1]), c=("#38a169","#d64545"), s=32)
     ax.set_aspect("equal", adjustable="datalim")
-    ax.set_title("BIG AKHUN — GPX ROAD CENTERLINE\\n10.20 km · 454 points · 10–662 m")
+    ax.set_title("BIG AKHUN — GPX ROAD CENTERLINE\n10.20 km · 454 points · 10–662 m")
     ax.set_xlabel("Local east-west (m)")
     ax.set_ylabel("Local north-south (m)")
     ax.grid(alpha=.2)
@@ -207,7 +207,7 @@ def main():
         ax.fill(px, py, color="#45494d", label="6.5 m road slab")
         ax.plot(x[a:b+1], y[a:b+1], color="#c84b45", linewidth=1)
         ax.set_aspect("equal", adjustable="datalim")
-        ax.set_title("AHUN — ROAD + SHOULDER WIDTH DETAIL\\n1.3 km sample · provisional dimensions")
+        ax.set_title("AHUN — ROAD + SHOULDER WIDTH DETAIL\n1.3 km sample · provisional dimensions")
         ax.set_xlabel("Local east-west (m)")
         ax.set_ylabel("Local north-south (m)")
         ax.grid(alpha=.2)
@@ -238,7 +238,8 @@ def main():
         "shoulder_width_m_by_side": {side: value.metadata["shoulder_width_m"] for side, value in shoulders.items()}, "shoulder_outer_drop_m": SHOULDER_OUTER_DROP_M,
         "shoulder_thickness_m": SHOULDER_THICKNESS_M,
         "shoulder_meshes_watertight": {side: bool(value.is_watertight) for side, value in shoulders.items()},
-        "shoulder_dimensions_status": "art_blockout_assumption",\n        "shoulder_terrain_conformed": {side: bool(value.metadata["terrain_conformed"]) for side, value in shoulders.items()},\n        "shoulder_maximum_crossfall_deg": {side: value.metadata["maximum_crossfall_deg"] for side, value in shoulders.items()},
+        "shoulder_dimensions_status": "art_blockout_assumption",
+        "shoulder_terrain_conformed": {side: bool(value.metadata["terrain_conformed"]) for side, value in shoulders.items()},\n        "shoulder_maximum_crossfall_deg": {side: value.metadata["maximum_crossfall_deg"] for side, value in shoulders.items()},
         "cross_section_samples": 5, "crown_m": 0.025, "banking": "zero in initial blockout",
         "road_clearance_above_dtm_m": ROAD_CLEARANCE_M,
         "horizontal_length_m": round(float(distance[-1]), 1),
