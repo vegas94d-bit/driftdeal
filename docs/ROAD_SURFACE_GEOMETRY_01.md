@@ -21,7 +21,7 @@ Status: engine-neutral generator integrated into the Ahun blockout. Initial nume
 - optional deterministic micro-roughness for render-only use;
 - odd number of cross-section samples.
 
-The generator validates finite inputs, station tangents, width limits, bank limits and closed topology. The same source parameters can later feed an Unreal spline/mesh component or another runtime implementation.
+The generator validates finite inputs, non-zero consecutive plan-view segments, station tangents, width limits, bank limits, closed topology and plan-view footprint self-intersection. The footprint test includes both road edges and the end caps, so a tight hairpin cannot silently fold one carriageway edge through the other. The same source parameters can later feed an Unreal spline/mesh component or another runtime implementation.
 
 ## Current Ahun integration
 
@@ -49,5 +49,6 @@ Width is still a blockout assumption. The present GPX/DTM data do not establish 
 - Compare the road edges against aerial imagery or measured widths.
 - Derive bank/camber profiles only from reliable cross-section data or deliberately approved art direction.
 - Add station-level profile data and preview cross-sections through tight bends.
-- Check self-intersection and inner-edge folding at hairpins.
+- Plan-view footprint self-intersection and tight-hairpin folding checks are implemented and covered by offline tests.
+- Next: validate 3D triangle quality and add adaptive station subdivision through tight bends; the current footprint check is a plan-view guard, not a full 3D collision or terrain-clearance proof.
 - Export the same parameters to UE5 and compare the imported mesh against the engine-neutral GLB.
