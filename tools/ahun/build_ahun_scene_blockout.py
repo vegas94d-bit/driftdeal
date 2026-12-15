@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Assemble a first engine-neutral Ahun environment blockout.
+
+Terrain and candidate road retain their source geometry. Tree placements are
+procedural art assumptions for composition review only: they are not botanical
+observations, surveyed vegetation, or claims about actual forest boundaries.
+"""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import rasterio
+import trimesh
+from pyproj import Transformer
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "locations/ahun/generated"
+TERRAIN_GLB = OUT / "ahun_terrain_blockout.glb"
+ROAD_GLB = OUT / "ahun_road_blockout.glb"
+RASTER = OUT / "ahun_terrain_crop.tif"
+TERRAIN_REPORT = OUT / "ahun_terrain_report.json"
+ROUTE = OUT / "route.geojson"
+SCENE_GLB = OUT / "ahun_environment_blockout.glb"
+PREVIEW = OUT / "ahun_environment_preview.png"
+REPORT = OUT / "ahun_environment_report.json"
+SEED = 20261215
+TREE_SPACING_M = 38.0
+ROAD_CLEARANCE_M = 16.0
+MAX_OFFSET_M = 145.0
+
+
+def _tree_mesh(kind: str, height: float, seed: int) -> trimesh.Trimesh:
+    """Build a compact, stylized placeholder tree around local origin."""
+    rng = np.random.default_rng(seed)
+    parts = []
+    trunk_h = height * (0.34 if kind == "conifer" else 0.43)
+    trunk = trimesh.creation.cylinder(radius=height * 0.018, height=trunk_h, sections=7)
+    trunk.apply_translation((0, 0, trunk_h / 2))
+    trunk.visual.face_colors = [76, 64, 51, 255]
+    parts.append(trunk)
+    if kind == "conifer":
+        tiers = 4
+        for i in range(tiers):
+            z0 = trunk_h * 0.52 + i * height * 0.135
+            radius = height * (0.20 - i * 0.032) * float(rng.uniform(0.88, 1.12))
+            crown_h = height * 0.36
+            crown = trimesh.creation.cone(radius=radius, height=crown_h, sections=8)
+            crown.apply_translation((float(rng.uniform(-.04,.04))*height, 0, z0 + crown_h/2))
+            crown.visual.face_colors = [int(v) for v in rng.choice(
+                ([43, 65, 53, 255], [54, 77, 61, 255], [67, 88, 67, 255]))]
+            parts.append(crown)
+    else:
+        for i in range(5):
+            radius = height * float(rng.uniform(.13, .19))
+            crown = trimesh.creation.icosphere(subdivisions=1, radius=radius)
+            crown.apply_translation((float(rng.uniform(-.18,.18))*height,
+                                     float(rng.uniform(-.16,.16))*height,
+                                     trunk_h + height * float(rng.uniform(.22,.40))))
+            crown.visual.face_colors = [int(v) for v in rng.choice(
+                ([57, 77, 58, 255], [73, 91, 66, 255], [83, 99, 70, 255]))]
+            parts.append(crown)
+    return trimesh.util.concatenate(parts)
+
+
+def _load_mesh(path: Path) -> trimesh.Trimesh:
+    loaded = trimesh.load(path, force="scene")
+    if isinstance(loaded, trimesh.Scene):
+        meshes = []
+        for node in loaded.graph.nodes_geometry:
+            transform, geom_name = loaded.graph[node]
+            mesh = loaded.geometry[geom_name].copy()
+            mesh.apply_transform(transform)
+            meshes.append(mesh)
+        if not meshes:
+            raise RuntimeError(f"No mesh geometry in {path}")
+        return trimesh.util.concatenate(meshes)
+    return loaded
+
+
+def generate_tree_placements(coords: np.ndarray, seed: int = SEED) -> list[dict]:
+    """Deterministic corridor scatter; every placement is explicitly provisional."""
+    rng = np.random.default_rng(seed)
+    transformer = Transformer.from_crs("EPSG:4326", "EPSG:32637", always_xy=True)
+    east, north = transformer.transform(coords[:, 0], coords[:, 1])
+    xy = np.column_stack((east, north))
+    distances = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))]
+    placements = []
+    cursor = TREE_SPACING_M * 0.5
+    while cursor < distances[-1] - TREE_SPACING_M * 0.5:
+        idx = int(np.clip(np.searchsorted(distances, cursor), 1, len(xy)-1))
+        t = (cursor - distances[idx-1]) / max(distances[idx]-distances[idx-1], 1e-6)
+        center = xy[idx-1] * (1-t) + xy[idx] * t
+        tangent = xy[idx] - xy[idx-1]
+        norm = np.linalg.norm(tangent)
+        if norm < 1e-6:
+            cursor += TREE_SPACING_M
+            continue
+        normal = np.array([-tangent[1], tangent[0]]) / norm
+        # Clustered gaps create an uneven, naturalistic composition rather than a hedge.
+        if rng.random() < 0.19:
+            cursor += TREE_SPACING_M * float(rng.uniform(1.2, 2.8))
+            continue
+        side = -1.0 if rng.random() < .5 else 1.0
+        offset = float(rng.uniform(ROAD_CLEARANCE_M, MAX_OFFSET_M))
+        pos = center + normal * side * offset
+        kind = "broadleaf" if rng.random() < .24 else "conifer"
+        height = float(rng.uniform(5.2, 9.4) if kind == "conifer" else rng.uniform(4.8, 7.2))
+        placements.append({
+            "x_utm": float(pos[0]), "y_utm": float(pos[1]),
+            "height_m": round(height, 2), "kind": kind,
+            "route_distance_m": round(float(cursor), 1),
+            "road_offset_m": round(offset, 1), "side": "left" if side > 0 else "right",
+            "evidence_class": "art_assumption",
+        })
+        cursor += TREE_SPACING_M * float(rng.uniform(.72, 1.28))
+    return placements
+
+
+def main() -> None:
+    for path in (TERRAIN_GLB, ROAD_GLB, RASTER, TERRAIN_REPORT, ROUTE):
+        if not path.exists():
+            raise FileNotFoundError(f"Required upstream output missing: {path}")
+    terrain_meta = json.loads(TERRAIN_REPORT.read_text(encoding="utf-8"))
+    origin = terrain_meta["local_origin_utm_m"]
+    route_data = json.loads(ROUTE.read_text(encoding="utf-8"))
+    feature = next(f for f in route_data["features"] if f["geometry"]["type"] == "LineString")
+    coords = np.asarray(feature["geometry"]["coordinates"], dtype=float)
+    placements = generate_tree_placements(coords)
+
+    scene = trimesh.Scene()
+    terrain = _load_mesh(TERRAIN_GLB)
+    road = _load_mesh(ROAD_GLB)
+    terrain.visual.face_colors = [104, 108, 101, 255]
+    road.visual.face_colors = [45, 48, 51, 255]
+    scene.add_geometry(terrain, node_name="terrain_dtm30_blockout")
+    scene.add_geometry(road, node_name="candidate_road_ribbon")
+
+    inverse_transformer = Transformer.from_crs("EPSG:32637", "EPSG:4326", always_xy=True)
+    trees = []
+    with rasterio.open(RASTER) as ds:
+        inv = ~ds.transform
+        for i, item in enumerate(placements):
+            lon, lat = inverse_transformer.transform(item["x_utm"], item["y_utm"])
+            col, row = inv * (lon, lat)
+            col -= .5
+            row -= .5
+            if not (0 <= col < ds.width-1 and 0 <= row < ds.height-1):
+                continue
+            r0, c0 = int(math.floor(row)), int(math.floor(col))
+            fr, fc = row-r0, col-c0
+            z = ds.read(1, window=((r0,r0+2),(c0,c0+2))).astype(float)
+            ground = float((z[0,0]*(1-fr)*(1-fc) + z[0,1]*(1-fr)*fc +
+                            z[1,0]*fr*(1-fc) + z[1,1]*fr*fc))
+            mesh = _tree_mesh(item["kind"], item["height_m"], SEED+i)
+            mesh.apply_translation((item["x_utm"]-origin[0], item["y_utm"]-origin[1], ground))
+            trees.append(mesh)
+            item["z_m"] = round(ground, 2)
+    if trees:
+        forest = trimesh.util.concatenate(trees)
+        scene.add_geometry(forest, node_name="procedural_forest_art_assumptions")
+
+    scene.metadata.update({
+        "name": "Driftdeal Big Akhun first environment blockout",
+        "coordinate_frame": "EPSG:32637 local origin shared with terrain and road",
+        "tree_placement_seed": SEED,
+        "tree_placement_status": "procedural art assumptions; not surveyed vegetation",
+    })
+    scene.export(SCENE_GLB)
+
+    east, north = Transformer.from_crs("EPSG:4326", "EPSG:32637", always_xy=True).transform(coords[:,0], coords[:,1])
+    rx, ry = np.asarray(east)-origin[0], np.asarray(north)-origin[1]
+    fig, ax = plt.subplots(figsize=(12, 8), dpi=170)
+    ax.imshow(plt.imread(OUT / "ahun_terrain_preview.png"), extent=[
+        terrain.bounds[0,0], terrain.bounds[1,0], terrain.bounds[0,1], terrain.bounds[1,1]
+    ], alpha=.38, aspect="auto")
+    ax.plot(rx, ry, color="#282d32", linewidth=1.5, label="candidate road ribbon")
+    colors = ["#466447" if p["kind"] == "conifer" else "#87936c" for p in placements if "z_m" in p]
+    px = [p["x_utm"]-origin[0] for p in placements if "z_m" in p]
+    py = [p["y_utm"]-origin[1] for p in placements if "z_m" in p]
+    ax.scatter(px, py, c=colors, s=9, alpha=.78, linewidths=0, label="procedural tree placeholders")
+    ax.set_aspect("equal", adjustable="datalim")
+    ax.set_title("BIG AKHUN — FIRST ENVIRONMENT ASSEMBLY\nDTM30 terrain + candidate road + provisional forest scatter")
+    ax.set_xlabel("Local east (m)")
+    ax.set_ylabel("Local north (m)")
+    ax.legend(loc="best")
+    ax.grid(alpha=.15)
+    fig.tight_layout()
+    fig.savefig(PREVIEW, bbox_inches="tight")
+    plt.close(fig)
+
+    report = {
+        "status": "first assembled environment blockout",
+        "glb": SCENE_GLB.name, "glb_bytes": SCENE_GLB.stat().st_size,
+        "preview": PREVIEW.name, "preview_bytes": PREVIEW.stat().st_size,
+        "coordinate_frame": "EPSG:32637 local origin shared with terrain and road",
+        "terrain_source": "GEDTM30 filtered DTM, approximately 30 m source spacing",
+        "road_source": "published quaeldich GPX candidate; not yet final route survey",
+        "tree_count": len(trees), "tree_seed": SEED,
+        "tree_placement": "procedural corridor scatter, 16–145 m from candidate centerline",
+        "tree_evidence_class": "art_assumption",
+        "limitations": [
+            "Tree species, silhouettes, density, clearings and every individual placement are art assumptions.",
+            "The coarse DTM is not suitable for individual tree placement or forest-boundary detection.",
+            "No roadside barriers, walls, buildings or drainage have been placed.",
+            "This is a composition and scale blockout, not a finished game environment.",
+        ],
+    }
+    REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
