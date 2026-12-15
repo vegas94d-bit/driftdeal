@@ -10,7 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import trimesh
-from build_ahun_road_surface import build_road_surface_mesh
+from build_ahun_road_surface import build_road_surface_mesh, resample_centerline
 import rasterio
 from pyproj import Transformer
 from scipy.ndimage import map_coordinates
@@ -23,6 +23,7 @@ TERRAIN_RASTER = OUT / "ahun_terrain_crop.tif"
 ROAD_CLEARANCE_M = 0.15  # visual clearance above the sampled DTM
 ROAD_WIDTH_M = 6.5       # explicit blockout assumption, not a surveyed width
 ROAD_THICKNESS_M = 0.16
+ROAD_MAX_STATION_SPACING_M = 12.0
 
 
 def main():
@@ -72,7 +73,10 @@ def main():
         left.append((x[i] + nx * half, y[i] + ny * half, road_elevation[i]))
         right.append((x[i] - nx * half, y[i] - ny * half, road_elevation[i]))
     left, right = np.asarray(left), np.asarray(right)
-    centerline = np.column_stack((x, y, road_elevation))
+    source_centerline = np.column_stack((x, y, road_elevation))
+    centerline = resample_centerline(
+        source_centerline, max_segment_length_m=ROAD_MAX_STATION_SPACING_M
+    )
     # First production-oriented profile: constant blockout width, zero banking,
     # subtle crowned cross-section. Per-station width/bank arrays are supported
     # by the engine-neutral road-surface builder.
@@ -97,6 +101,9 @@ def main():
         "road_width_m": ROAD_WIDTH_M,
         "road_thickness_m": ROAD_THICKNESS_M,
         "cross_section_samples": 5,
+        "source_centerline_points": len(source_centerline),
+        "generated_centerline_points": len(centerline),
+        "max_station_spacing_m": ROAD_MAX_STATION_SPACING_M,
         "crown_m": 0.025,
         "banking": "zero in initial terrain-aligned blockout; per-station bank profile supported",
         "elevation_source": "bilinearly sampled GEDTM30 DTM + 0.15 m clearance",
@@ -155,7 +162,8 @@ def main():
 
     report = {
         "glb": glb.name, "glb_bytes": glb.stat().st_size,
-        "centerline_points": len(coords), "mesh_vertices": len(mesh.vertices),
+        "source_centerline_points": len(coords), "generated_centerline_points": len(centerline),
+        "max_station_spacing_m": ROAD_MAX_STATION_SPACING_M, "mesh_vertices": len(mesh.vertices),
         "mesh_faces": len(mesh.faces), "mesh_watertight": bool(mesh.is_watertight),
         "mesh_volume_m3": round(float(mesh.volume), 2),
         "road_width_m": ROAD_WIDTH_M, "road_thickness_m": ROAD_THICKNESS_M,
