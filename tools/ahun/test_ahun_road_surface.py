@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 
 from build_ahun_road_surface import (build_road_surface_mesh, resample_centerline,
-                                      build_roadside_shoulder_meshes)
+                                      build_roadside_shoulder_meshes,\n                                      _first_self_intersection)
 
 
 class RoadSurfaceMeshTests(unittest.TestCase):
@@ -81,6 +81,13 @@ class RoadSurfaceMeshTests(unittest.TestCase):
     def test_closed_footprint_check_does_not_flag_normal_open_road(self):
         mesh = build_road_surface_mesh(self.path, width_m=6.0, crown_m=0.0)
         self.assertTrue(mesh.is_watertight)
+
+    def test_sweep_intersection_check_handles_long_non_crossing_path(self):
+        path = np.column_stack((
+            np.arange(4000, dtype=float),
+            np.zeros(4000, dtype=float),
+        ))
+        self.assertIsNone(_first_self_intersection(path, closed=False))
 
     def test_rejects_inner_edge_fold_on_tight_hairpin(self):
         hairpin = np.array([
