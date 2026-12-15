@@ -44,11 +44,18 @@ def _segments_intersect_2d(a, b, c, d, eps=1e-9) -> bool:
             (abs(o4) <= eps and on_segment(c, b, d)))
 
 
-def _first_self_intersection(points: np.ndarray):
-    """Return indices of the first non-adjacent crossing in an open polyline."""
-    for i in range(len(points) - 1):
-        for j in range(i + 2, len(points) - 1):
-            if _segments_intersect_2d(points[i], points[i + 1], points[j], points[j + 1]):
+def _first_self_intersection(points: np.ndarray, closed: bool = False):
+    """Return indices of the first non-adjacent crossing in a polyline."""
+    segment_count = len(points) if closed else len(points) - 1
+    for i in range(segment_count):
+        a, b = points[i], points[(i + 1) % len(points)]
+        for j in range(i + 1, segment_count):
+            # Adjacent segments share a legitimate endpoint, including the
+            # first/last pair when the boundary is a closed polygon.
+            if j == i or j == i + 1 or (closed and i == 0 and j == segment_count - 1):
+                continue
+            c, d = points[j], points[(j + 1) % len(points)]
+            if _segments_intersect_2d(a, b, c, d):
                 return i, j
     return None
 
@@ -109,7 +116,7 @@ def build_road_surface_mesh(
     # a tight U-turn can make the two sides overlap while neither side alone
     # has a self-crossing.
     footprint = np.vstack((left_edge, right_edge[::-1]))
-    crossing = _first_self_intersection(footprint)
+    crossing = _first_self_intersection(footprint, closed=True)
     if crossing is not None:
         i, j = crossing
         raise ValueError(
