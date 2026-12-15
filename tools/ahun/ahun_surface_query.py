@@ -14,7 +14,8 @@ class TriangleSurface:
         self.cell_keys = np.asarray(data["grid_cell_keys"], dtype=np.int32)
         self.cell_offsets = np.asarray(data["grid_cell_offsets"], dtype=np.int64)
         self.triangle_indices = np.asarray(data["grid_triangle_indices"], dtype=np.int32)
-        self.cell_size_m = float(data["grid_cell_size_m"])\n        self._cell_lookup = {(int(x), int(y)): i for i, (x, y) in enumerate(self.cell_keys)}
+        self.cell_size_m = float(data["grid_cell_size_m"])
+        self._cell_lookup = {(int(x), int(y)): i for i, (x, y) in enumerate(self.cell_keys)}
         if self.triangles.ndim != 3 or self.triangles.shape[1:] != (3, 3):
             raise ValueError("triangles must have shape (N, 3, 3)")
         if self.normals.shape != (len(self.triangles), 3):
