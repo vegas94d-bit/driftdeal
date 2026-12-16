@@ -106,18 +106,33 @@ def main() -> None:
     x0, y0 = float(xx.mean()), float(yy.mean())
     vertices = np.column_stack(((xx - x0).ravel(), (yy - y0).ravel(), z.ravel()))
 
-    h, w = z.shape
+    # Keep the source raster at native resolution, but avoid turning a 1 m
+    # DTM into a multi-million-face preview mesh. The GLB is a review LOD;
+    # the native GeoTIFF remains the authoritative elevation source.
+    spacing_x = float(np.median(np.hypot(np.diff(xx, axis=1), np.diff(yy, axis=1))))
+    spacing_y = float(np.median(np.hypot(np.diff(xx, axis=0), np.diff(yy, axis=0))))
+    native_spacing = max(min(spacing_x, spacing_y), 1e-6)
+    mesh_stride = max(1, int(np.ceil(5.0 / native_spacing)))
+    row_ids = np.unique(np.append(np.arange(0, z.shape[0], mesh_stride), z.shape[0] - 1))
+    col_ids = np.unique(np.append(np.arange(0, z.shape[1], mesh_stride), z.shape[1] - 1))
+    mesh_xx = xx[np.ix_(row_ids, col_ids)]
+    mesh_yy = yy[np.ix_(row_ids, col_ids)]
+    mesh_z = z[np.ix_(row_ids, col_ids)]
+    mesh_vertices = np.column_stack(
+        ((mesh_xx - x0).ravel(), (mesh_yy - y0).ravel(), mesh_z.ravel())
+    )
+    h, w = mesh_z.shape
     faces = []
     for r in range(h - 1):
         base = r * w
-        for c in range(w - 1):
-            a = base + c
+        for col in range(w - 1):
+            a = base + col
             b = a + 1
             d = a + w
             e = d + 1
             faces.append((a, d, b))
             faces.append((b, d, e))
-    mesh = trimesh.Trimesh(vertices=vertices, faces=np.asarray(faces, dtype=np.int64), process=False)
+    mesh = trimesh.Trimesh(vertices=mesh_vertices, faces=np.asarray(faces, dtype=np.int64), process=False)
     mesh.export(OUT / "ahun_terrain_blockout.glb")
 
     with rasterio.open(OUT / "ahun_terrain_crop.tif", "w", **profile) as dst:
@@ -206,6 +221,10 @@ def main() -> None:
         "nodata_fraction_filled": missing_fraction,
         "nodata_fill_method": "nearest valid raster cell; hard stop above 2%",
         "mesh_vertices": int(len(mesh.vertices)),
+        "mesh_native_spacing_m": native_spacing,
+        "mesh_stride_pixels": mesh_stride,
+        "mesh_lod_target_spacing_m": 5.0,
+        "source_raster_native_shape": [int(z.shape[0]), int(z.shape[1])],
         "mesh_faces": int(len(mesh.faces)),
         "mesh_watertight": bool(mesh.is_watertight),
         "mesh_bounds_local_m": mesh.bounds.tolist(),
