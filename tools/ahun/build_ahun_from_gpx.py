@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 import math
+import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
@@ -55,14 +57,44 @@ def parse_gpx(xml_bytes: bytes) -> list[list[float]]:
     return points
 
 
-def main() -> None:
-    OUT.mkdir(parents=True, exist_ok=True)
+def download_gpx(url: str = GPX_URL, attempts: int = 3, timeout: float = 45.0) -> bytes:
+    """Download the source track with bounded retries for transient network errors."""
+    if attempts < 1:
+        raise ValueError("attempts must be at least 1")
     request = urllib.request.Request(
-        GPX_URL,
+        url,
         headers={"User-Agent": "Driftdeal-Ahun-LevelBuilder/1.0"},
     )
-    with urllib.request.urlopen(request, timeout=90) as response:
-        coordinates = parse_gpx(response.read())
+    last_error: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                payload = response.read()
+            if not payload:
+                raise ValueError("GPX source returned an empty response")
+            return payload
+        except urllib.error.HTTPError as error:
+            if error.code not in (408, 425, 429, 500, 502, 503, 504):
+                raise
+            last_error = error
+        except (urllib.error.URLError, TimeoutError, OSError) as error:
+            last_error = error
+        if attempt + 1 < attempts:
+            delay = min(2 ** attempt, 8)
+            print(
+                f"GPX download attempt {attempt + 1}/{attempts} failed: "
+                f"{last_error}; retrying in {delay}s",
+                flush=True,
+            )
+            time.sleep(delay)
+    raise RuntimeError(
+        f"Could not download candidate GPX after {attempts} attempts: {last_error}"
+    ) from last_error
+
+
+def main() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    coordinates = parse_gpx(download_gpx())
 
     south, west, north, east = BBOX
     for index, (lon, lat, *_) in enumerate(coordinates):
