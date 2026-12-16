@@ -70,11 +70,11 @@ def main() -> None:
                 count=1, nodata=-9999.0,
             )
             src_info = {
-                "source": SOURCE,
+                "source": SOURCE if not args.dem else str(args.dem),
                 "source_crs": str(ds.crs),
                 "source_mode": source_mode,
                 "validation": validation,
-                "source_resolution_degrees": list(ds.res),
+                "source_pixel_size_native_units": list(ds.res),
                 "source_scales": list(ds.scales),
                 "source_offsets": list(ds.offsets),
                 "source_bounds": list(ds.bounds),
@@ -142,7 +142,7 @@ def main() -> None:
                 route_rows.append(row - 0.5)
             ax.plot(route_cols, route_rows, color="#20252b", linewidth=1.1, label="Candidate GPX")
             ax.legend(loc="upper right")
-    ax.set_title("Big Akhun — GEDTM30 terrain + candidate GPX (source ~30 m)")
+    ax.set_title("Big Akhun — local DEM terrain + candidate GPX" if args.dem else "Big Akhun — GEDTM30 terrain + candidate GPX (source ~30 m)")
     ax.set_xlabel("Raster columns")
     ax.set_ylabel("Raster rows")
     fig.colorbar(image, ax=ax, label="Elevation (m)")
@@ -169,12 +169,14 @@ def main() -> None:
         )
         if route_feature:
             route_coords = np.asarray(route_feature["geometry"]["coordinates"], dtype=float)
-            route_east, route_north = transformer.transform(route_coords[:, 0], route_coords[:, 1])
+            route_to_project = Transformer.from_crs("EPSG:4326", "EPSG:32637", always_xy=True)
+            route_east, route_north = route_to_project.transform(route_coords[:, 0], route_coords[:, 1])
             route_x = np.asarray(route_east) - x0
             route_y = np.asarray(route_north) - y0
             route_z = []
             for i, point in enumerate(route_coords):
-                col, row = (~transform) * (float(point[0]), float(point[1]))
+                route_source_x, route_source_y = Transformer.from_crs("EPSG:4326", src_info["source_crs"], always_xy=True).transform(float(point[0]), float(point[1]))
+                col, row = (~transform) * (route_source_x, route_source_y)
                 ci = int(np.clip(round(col - 0.5), 0, w - 1))
                 ri = int(np.clip(round(row - 0.5), 0, h - 1))
                 route_z.append(float(z[ri, ci]) + 8.0)  # small display lift; not a geometry change
