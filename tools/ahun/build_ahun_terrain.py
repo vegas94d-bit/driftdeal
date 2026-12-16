@@ -8,6 +8,7 @@ higher-resolution data after mesh densification.
 """
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
@@ -17,6 +18,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import rasterio
 from rasterio.windows import from_bounds
+from rasterio.warp import transform_bounds
+from validate_ahun_dem import inspect_dem
 from pyproj import Transformer
 import trimesh
 from scipy.ndimage import distance_transform_edt
@@ -32,9 +35,29 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--dem", type=Path,
+        help="Optional local projected metre-based GeoTIFF/COG DEM. "
+             "When omitted, the broad GEDTM30 remote blockout is built.",
+    )
+    args = parser.parse_args()
+    if args.dem:
+        validation = inspect_dem(args.dem)
+        source_path = str(args.dem)
+        source_mode = "local_dem"
+    else:
+        validation = None
+        source_path = "/vsicurl/" + SOURCE
+        source_mode = "gedtm30_blockout"
+
     with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif"):
-        with rasterio.open("/vsicurl/" + SOURCE) as ds:
-            window = from_bounds(*BOUNDS, transform=ds.transform).round_offsets().round_lengths()
+        with rasterio.open(source_path) as ds:
+            if args.dem:
+                crop_bounds = transform_bounds("EPSG:4326", ds.crs, *BOUNDS, densify_pts=21)
+            else:
+                crop_bounds = BOUNDS
+            window = from_bounds(*crop_bounds, transform=ds.transform).round_offsets().round_lengths()
             raw = ds.read(1, window=window, masked=True).astype("float32")
             transform = ds.window_transform(window)
             scale = ds.scales[0] if ds.scales else 1.0
@@ -49,6 +72,8 @@ def main() -> None:
             src_info = {
                 "source": SOURCE,
                 "source_crs": str(ds.crs),
+                "source_mode": source_mode,
+                "validation": validation,
                 "source_resolution_degrees": list(ds.res),
                 "source_scales": list(ds.scales),
                 "source_offsets": list(ds.offsets),
@@ -75,7 +100,7 @@ def main() -> None:
     rows, cols = np.indices(z.shape)
     lon = transform.c + (cols + 0.5) * transform.a
     lat = transform.f + (rows + 0.5) * transform.e
-    transformer = Transformer.from_crs("EPSG:4326", "EPSG:32637", always_xy=True)
+    transformer = Transformer.from_crs(src_info["source_crs"], "EPSG:32637", always_xy=True)
     xx, yy = transformer.transform(lon, lat)
     # Local origin keeps GLB coordinates numerically small.
     x0, y0 = float(xx.mean()), float(yy.mean())
@@ -111,7 +136,8 @@ def main() -> None:
             route_coords = route_feature["geometry"]["coordinates"]
             route_cols, route_rows = [], []
             for point in route_coords:
-                col, row = (~transform) * (float(point[0]), float(point[1]))
+                route_source_x, route_source_y = Transformer.from_crs("EPSG:4326", src_info["source_crs"], always_xy=True).transform(float(point[0]), float(point[1]))
+                col, row = (~transform) * (route_source_x, route_source_y)
                 route_cols.append(col - 0.5)
                 route_rows.append(row - 0.5)
             ax.plot(route_cols, route_rows, color="#20252b", linewidth=1.1, label="Candidate GPX")
@@ -168,6 +194,7 @@ def main() -> None:
     report = {
         "status": "prototype",
         "source": src_info,
+        "source_mode": source_mode,
         "crop_bounds_wgs84": BOUNDS,
         "crop_shape_rows_cols": list(z.shape),
         "elevation_min_m": float(np.min(z)),
@@ -184,7 +211,9 @@ def main() -> None:
         "local_origin_utm_m": [x0, y0],
         "vertical_units": "meters (source scale/offset applied)",
         "caveats": [
-            "GEDTM30 is a filtered global DTM at approximately 30 m source spacing.",
+            "GEDTM30 is a filtered global DTM at approximately 30 m source spacing when used as the default blockout.",
+            "Local DEM mode preserves the input raster CRS for cropping and explicitly transforms coordinates to the metric project frame.",
+            "Local DEM mode is an intake path only; vertical datum compatibility and source licensing require manual review.",
             "This is a broad terrain blockout, not a detailed or surveyed road corridor.",
             "The candidate GPX road is exported separately and draped to this surface in the same local UTM frame.",
             "The 3D review preview uses a semi-transparent terrain surface and a small display-only route lift; neither changes exported geometry.",
