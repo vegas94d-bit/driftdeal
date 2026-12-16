@@ -25,6 +25,7 @@ BBOX = (43.535, 39.795, 43.560, 39.900)  # south, west, north, east
 MAX_ANCHOR_SNAP_M = 400.0
 MIN_ROUTE_LENGTH_M = 5000.0
 MAX_ROUTE_LENGTH_M = 20000.0
+GPX_CACHE = ROOT / ".cache" / "ahun" / "source.gpx"
 
 
 def haversine(a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -92,9 +93,29 @@ def download_gpx(url: str = GPX_URL, attempts: int = 3, timeout: float = 45.0) -
     ) from last_error
 
 
+def load_gpx_source(cache_path: Path = GPX_CACHE) -> tuple[bytes, str]:
+    """Prefer the live source; use a previously validated cache if it is offline."""
+    try:
+        payload = download_gpx()
+        parse_gpx(payload)
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_bytes(payload)
+        return payload, "live_download"
+    except (RuntimeError, urllib.error.URLError, TimeoutError, OSError) as error:
+        if not cache_path.is_file():
+            raise RuntimeError(
+                f"GPX source unavailable and no cached source exists at {cache_path}"
+            ) from error
+        payload = cache_path.read_bytes()
+        parse_gpx(payload)
+        print(f"Using cached GPX source after download failure: {error}", flush=True)
+        return payload, "cached_source"
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    coordinates = parse_gpx(download_gpx())
+    gpx_bytes, acquisition_method = load_gpx_source()
+    coordinates = parse_gpx(gpx_bytes)
 
     south, west, north, east = BBOX
     for index, (lon, lat, *_) in enumerate(coordinates):
@@ -134,7 +155,8 @@ def main() -> None:
         }],
     }
     report = {
-        "source": "quaeldich.de GPX download",
+        "source": "quaeldich.de published GPX",
+        "acquisition_method": acquisition_method,
         "source_page": SOURCE_PAGE,
         "source_gpx": GPX_URL,
         "retrieved_utc": datetime.now(timezone.utc).isoformat(),
