@@ -75,3 +75,41 @@ A passing report is only a technical intake screen. Do not silently replace the 
 ## Decision
 
 No high-resolution elevation dataset has yet been acquired or confirmed for the Ahun corridor. Keep the existing GEDTM30 scene explicitly marked as a blockout. The next meaningful geometry improvement depends on obtaining actual higher-resolution source data, not further mesh densification.
+
+
+## Major lead confirmed: existing 2008 Greater Sochi airborne LiDAR
+
+A 2023 peer-reviewed paper by I.A. Rylskiy, D.A. Paramonov, A.Yu. Kozhukhar and A.I. Terskaya documents airborne laser scanning campaigns over Greater Sochi, Krasnaya Polyana and Lago-Naki. For Greater Sochi specifically, the paper identifies a 2008 flight campaign covering approximately 1,050 km². It states that the survey used RIEGL Q560 and Leica ALS50 airborne laser scanners (or comparable equipment) and an IGI DigiCam 60 medium-format aerial camera (or comparable equipment).
+
+The paper reports:
+- LiDAR point density: 5–16 returns per square metre;
+- simultaneous aerial photography at 5–10 cm image resolution;
+- ground-classified point clouds, with classes including ground, structures, vegetation and other;
+- TIN and gridded terrain models derived from the ground class;
+- a 1 m terrain grid with stated vertical accuracy around 15–20 cm for the high-detail levels;
+- use of these derived data in 1:2,000 and 1:500 topographic plans.
+
+This is a materially stronger candidate than the generic 5 m commercial fallback. It is a documented existing local survey campaign whose stated coverage is Greater Sochi, not merely Krasnaya Polyana. The paper does not provide a public download link, tile index, exact survey footprint polygon or reuse licence. Therefore it does **not yet prove** that the Ahun route corridor is in the deliverable coverage or that we can legally obtain/reuse the files.
+
+Paper: Rylskiy et al. (2023), “Creating a virtual model of the area of Greater Sochi – Krasnaya Polyana – Lago-Naki Plateau”, DOI: 10.35595/2414-9179-2023-1-29-589-606. Relevant pages 597–599 (campaign coverage, sensors, density, classified ground points and terrain products). The paper lists corresponding authors' institutional affiliations and email addresses on its opening page; contact the authors to ask who owns/archives the 2008 Sochi campaign and whether a 1 m bare-earth DTM or classified LAS/LAZ can be licensed for the Ahun AOI.
+
+Reference: https://pdfs.semanticscholar.org/e3fe/402209b2fc254e27ab076a726af6b81b7faf.pdf
+
+### Correction to the earlier 2020 lead
+
+The 2020 ALS reference is a separate possible survey lead and should not be conflated with the documented 2008 Greater Sochi campaign. The 2008 campaign is now the primary acquisition lead because the paper explicitly names Greater Sochi and gives technical characteristics. We should not claim that either campaign includes the Ahun corridor until its actual flight footprint or tile index is obtained.
+
+## Implementation implications
+
+The existing `validate_ahun_dem.py` accepts projected metre-based GeoTIFF/COG rasters at 0.25–10 m GSD, so a 1 m DTM is within its intended intake range. However, the terrain builder currently hardcodes the GEDTM30 remote raster and assumes EPSG:4326 source coordinates before projecting to EPSG:32637. It is **not yet** a general local-DEM importer.
+
+Before integrating any local Sochi DTM:
+1. Add a build option for a local DEM path and preserve its source CRS and transform.
+2. Reproject/resample only through an explicit, documented warp to the project's metric working CRS; never silently relabel coordinates.
+3. Record source vertical datum and any vertical transformation separately from horizontal CRS.
+4. Clip by the route corridor plus a buffer, retaining enough surrounding terrain for drainage, cut/fill and visual context.
+5. Compare the DTM with orthophoto and known road edges; check for vegetation/building contamination and acquisition-era road changes.
+6. Keep the existing 30 m source as a broad regional background only. Use the 1 m DTM for local terrain shape if its coverage and licence are confirmed.
+7. Keep road geometry independent and apply the existing clearance diagnostics to the new terrain; a good DTM does not itself solve road grading.
+
+No LiDAR/DTM source files have been acquired in this commit.
