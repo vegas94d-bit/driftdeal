@@ -147,14 +147,14 @@ try {
       const before = curve.getTangentAt(Math.max(0, u - 0.002)).normalize();
       const after = curve.getTangentAt(Math.min(1, u + 0.002)).normalize();
       const signedTurn = before.x * after.z - before.z * after.x;
-      const curvature = Math.abs(signedTurn) / Math.max(0.001, p.distanceTo(curve.getPointAt(Math.min(1, u + 0.002))) + 0.01);
       const bank = THREE.MathUtils.clamp(-signedTurn * 2.2 * bankScale, -0.13, 0.13);
       const localWidth = width * (1 + 0.025 * Math.sin(u * Math.PI * 8));
       const half = localWidth * 0.5;
       const left = p.clone().addScaledVector(horizontal, half);
       const right = p.clone().addScaledVector(horizontal, -half);
-      left.y += bank * half + lift;
-      right.y -= bank * half + lift;
+      // Sample terrain independently at both edges so the ribbon follows cross-slope.
+      left.y = terrainHeight(left.x, left.z) + bank * half + lift;
+      right.y = terrainHeight(right.x, right.z) - bank * half + lift;
       leftEdge.push(left.clone());
       rightEdge.push(right.clone());
       positions.push(left.x,left.y,left.z, right.x,right.y,right.z);
