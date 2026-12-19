@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildRoadRibbon } from "./road-ribbon.mjs";
+import { buildRoadRibbon, findPolylineIntersections } from "./road-ribbon.mjs";
 
 function straightCurve(length=100,y=10) {
   return {
@@ -91,4 +91,23 @@ test("detects non-adjacent centerline self-intersections",()=>{
   };
   const r=buildRoadRibbon({curve:crossing,sampleHeight:()=>0,segments:90,roadWidth:2,shoulderWidth:4});
   assert.ok(r.diagnostics.selfIntersectionCount>0);
+});
+
+test("finds crossings between independent offset boundaries",()=>{
+  const a=[{x:-10,z:-10},{x:10,z:10}];
+  const b=[{x:-10,z:10},{x:10,z:-10}];
+  const hits=findPolylineIntersections(a,b);
+  assert.equal(hits.length,1);
+  assert.ok(Math.abs(hits[0].x)<1e-9);
+  assert.ok(Math.abs(hits[0].z)<1e-9);
+});
+
+test("reports road grade and elevation gain/loss",()=>{
+  const r=buildRoadRibbon({
+    curve:straightCurve(100,0),sampleHeight:()=>0,segments:10,
+    heightOffsetAt:u=>u<.5?u*20:10-(u-.5)*10
+  });
+  assert.ok(Math.abs(r.diagnostics.maxAbsGradePercent-20)<1e-6);
+  assert.ok(r.diagnostics.elevationGain>0);
+  assert.ok(r.diagnostics.elevationLoss>0);
 });
