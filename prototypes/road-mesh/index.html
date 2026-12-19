@@ -104,12 +104,18 @@ try {
   function buildTerrain() {
     for (const child of terrainGroup.children) { child.geometry?.dispose(); child.material?.dispose(); }
     terrainGroup.clear();
-    const nx = demData ? Math.min(300,demData.width-1) : 180;
-    const nz = demData ? Math.min(300,demData.height-1) : 150;
-    const width = demData ? (demData.width-1)*demData.spacingX : 1800;
-    const depth = demData ? (demData.height-1)*demData.spacingZ : 1500;
-    const originX = demData ? demData.originX : -width/2;
-    const originZ = demData ? demData.originZ : -depth/2;
+    const routeBounds = !demData && importedLocalRoute ? {
+      minX:Math.min(...importedLocalRoute.map(p=>p.x))-250,
+      maxX:Math.max(...importedLocalRoute.map(p=>p.x))+250,
+      minZ:Math.min(...importedLocalRoute.map(p=>p.z))-250,
+      maxZ:Math.max(...importedLocalRoute.map(p=>p.z))+250
+    } : null;
+    const width = demData ? (demData.width-1)*demData.spacingX : routeBounds ? routeBounds.maxX-routeBounds.minX : 1800;
+    const depth = demData ? (demData.height-1)*demData.spacingZ : routeBounds ? routeBounds.maxZ-routeBounds.minZ : 1500;
+    const originX = demData ? demData.originX : routeBounds ? routeBounds.minX : -width/2;
+    const originZ = demData ? demData.originZ : routeBounds ? routeBounds.minZ : -depth/2;
+    const nx = demData ? Math.min(300,demData.width-1) : routeBounds ? Math.min(300,Math.max(180,Math.ceil(width/10))) : 180;
+    const nz = demData ? Math.min(300,demData.height-1) : routeBounds ? Math.min(300,Math.max(150,Math.ceil(depth/10))) : 150;
     const positions = [], colors = [], indices = [];
     const low = new THREE.Color(0x354637);
     const mid = new THREE.Color(0x596a51);
@@ -264,12 +270,22 @@ try {
     camera.position.set(center.x+extent*1.8,center.y+extent*1.4,center.z+extent*1.8);
     controls.update();
   }
+  function assertDemCoverage(points,dem) {
+    const minX=dem.originX,minZ=dem.originZ;
+    const maxX=minX+(dem.width-1)*dem.spacingX,maxZ=minZ+(dem.height-1)*dem.spacingZ;
+    const margin=Number(shoulderInput.value)/2+2;
+    if(points.some(p=>p.x-margin<minX||p.x+margin>maxX||p.z-margin<minZ||p.z+margin>maxZ))
+      throw new Error('DEM не покрывает весь маршрут с запасом под обочины. Проверьте начало координат и размер карты.');
+  }
   $('gpxFile').addEventListener('change',async event=>{
     const file=event.target.files?.[0];
     if(!file) return;
     try {
       const geographic=parseGpx(await file.text());
-      importedLocalRoute=resamplePolyline(projectGpxToLocal(geographic),4);
+      const candidate=resamplePolyline(projectGpxToLocal(geographic),4);
+      if(demData) assertDemCoverage(candidate,demData);
+      importedLocalRoute=candidate;
+      if(!demData) buildTerrain();
       rebuildImportedRoute();
       $('routeStatus').textContent='GPX: '+geographic.length+' исходных точек; длина '+importedLocalRoute[importedLocalRoute.length-1].distance.toFixed(0)+' м. '+(demData?'Высоты взяты из GPX; проверь совпадение вертикального датума DEM.':'Высоты относительные, привязаны к синтетическому terrain. Для точного профиля загрузите DEM.');
     } catch(error) {
@@ -284,10 +300,7 @@ try {
       const parsed=JSON.parse(await file.text());
       const sampler=createGridHeightSampler(parsed,{outside:'clamp'});
       if(!Number.isFinite(parsed.originX)||!Number.isFinite(parsed.originZ)) throw new Error('DEM должен содержать originX и originZ');
-      const maxX=parsed.originX+(parsed.width-1)*parsed.spacingX;
-      const maxZ=parsed.originZ+(parsed.height-1)*parsed.spacingZ;
-      const margin=Number(shoulderInput.value)/2+2;
-      if(importedLocalRoute.some(p=>p.x-margin<parsed.originX||p.x+margin>maxX||p.z-margin<parsed.originZ||p.z+margin>maxZ)) throw new Error('DEM не покрывает весь маршрут с запасом под обочины. Нужна карта с тем же origin и полным охватом трассы.');
+      assertDemCoverage(importedLocalRoute,parsed);
       demData=parsed;
       demSampler=sampler;
       buildTerrain();
