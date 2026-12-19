@@ -221,7 +221,7 @@ try {
     $('stats').innerHTML =
       'Длина: <b>'+d.routeLength.toFixed(0)+' м</b><br>'+
       'Сечений: <b>'+d.stationCount+'</b><br>'+
-      'Пересечений маршрута: <b>'+d.selfIntersectionCount+'</b><br>'+
+      'Пересечений центра: <b>'+d.selfIntersectionCount+'</b><br>'+\n      'Пересечений краёв/складок: <b>'+d.offsetIntersectionCount+'</b><br>'+\n      'Макс. уклон: <b>'+d.maxAbsGradePercent.toFixed(1)+'%</b><br>'+
       'Радиус min (оценка): <b>'+d.minEstimatedRadius.toFixed(1)+' м</b><br>'+
       'Зазор асфальт/terrain: <b>'+d.roadMinTerrainClearance.toFixed(2)+' м</b><br>'+
       'Зазор обочина/terrain: <b>'+d.shoulderMinTerrainClearance.toFixed(2)+' м</b><br>'+
@@ -322,7 +322,7 @@ try {
       importedLocalRoute=candidate;
       if(!demData) buildTerrain();
       rebuildImportedRoute();
-      $('routeStatus').textContent='GPX: '+geographic.length+' исходных точек; длина '+importedLocalRoute[importedLocalRoute.length-1].distance.toFixed(0)+' м. '+(demData?'Высоты взяты из GPX; проверь совпадение вертикального датума DEM.':'Высоты относительные, привязаны к синтетическому terrain. Для точного профиля загрузите DEM.');
+      $('routeStatus').textContent='GPX: '+geographic.length+' исходных точек; длина '+importedLocalRoute[importedLocalRoute.length-1].distance.toFixed(0)+' м. '+$('routeStatus').dataset.profile+'.';
     } catch(error) {
       $('routeStatus').textContent='Ошибка GPX: '+(error?.message||String(error));
     }
@@ -340,7 +340,7 @@ try {
       demSampler=sampler;
       buildTerrain();
       if(importedLocalRoute) rebuildImportedRoute(); else rebuildRoad();
-      $('routeStatus').textContent='DEM загружен: '+parsed.width+' × '+parsed.height+' узлов; шаг '+parsed.spacingX+' × '+parsed.spacingZ+' м. Вне покрытия DEM выборка запрещена; требуется полный охват дороги и обочин.';
+      $('routeStatus').textContent='DEM загружен: '+parsed.width+' × '+parsed.height+' узлов; шаг '+parsed.spacingX+' × '+parsed.spacingZ+' м. '+$('routeStatus').dataset.profile+'. За пределами DEM экстраполяция запрещена.';
     } catch(error) {
       $('routeStatus').textContent='Ошибка DEM: '+(error?.message||String(error));
     }
