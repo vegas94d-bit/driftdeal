@@ -17,3 +17,11 @@ test("viewer references existing local modules and controls",()=>{
   for(const id of ["roadWidth","shoulderWidth","segments","terrainToggle","shoulderToggle","wireToggle","topToggle","resetView","gpxFile","demFile","routeStatus","stats"])
     assert.ok(html.includes('id="'+id+'"'),"missing UI control "+id);
 });
+
+test("terrain group is initialized before its first build and DEM coverage is checked",()=>{
+  const declaration=html.indexOf("const terrainGroup");
+  const firstBuild=html.indexOf("buildTerrain();",declaration);
+  assert.ok(declaration>=0&&firstBuild>declaration,"terrain group must exist before initial terrain build");
+  assert.ok(html.includes("assertDemCoverage(importedLocalRoute,parsed)"),"DEM must cover the imported route");
+  assert.ok(html.includes("if(!demData) buildTerrain()"),"synthetic terrain should expand to imported route bounds");
+});
