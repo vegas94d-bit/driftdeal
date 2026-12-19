@@ -59,7 +59,7 @@ try {
   scene.background = new THREE.Color(0x9aa59a);
   scene.fog = new THREE.Fog(0x9aa59a, 900, 2600);
 
-  const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 5000);
+  const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 50000);
   const defaultCamera = new THREE.Vector3(520, 430, 690);
   camera.position.copy(defaultCamera);
 
@@ -77,7 +77,7 @@ try {
   controls.dampingFactor = 0.06;
   controls.maxPolarAngle = Math.PI * 0.48;
   controls.minDistance = 90;
-  controls.maxDistance = 1800;
+  controls.maxDistance = 20000;
 
   scene.add(new THREE.HemisphereLight(0xdce7df, 0x4c5548, 2.0));
   const sun = new THREE.DirectionalLight(0xffefd7, 2.4);
@@ -258,7 +258,10 @@ try {
     route=new THREE.CatmullRomCurve3(points,false,'centripetal',0.35);
     rebuildRoad();
     rebuildMarkers();
-    controls.target.copy(points[Math.floor(points.length/2)]);
+    const center=points[Math.floor(points.length/2)];
+    controls.target.copy(center);
+    const extent=Math.max(500,...points.map(p=>p.distanceTo(center)));
+    camera.position.set(center.x+extent*1.8,center.y+extent*1.4,center.z+extent*1.8);
     controls.update();
   }
   $('gpxFile').addEventListener('change',async event=>{
@@ -283,7 +286,8 @@ try {
       if(!Number.isFinite(parsed.originX)||!Number.isFinite(parsed.originZ)) throw new Error('DEM должен содержать originX и originZ');
       const maxX=parsed.originX+(parsed.width-1)*parsed.spacingX;
       const maxZ=parsed.originZ+(parsed.height-1)*parsed.spacingZ;
-      if(importedLocalRoute.some(p=>p.x<parsed.originX||p.x>maxX||p.z<parsed.originZ||p.z>maxZ)) throw new Error('DEM не покрывает весь GPX-маршрут. Нужна карта с тем же origin и полным охватом трассы.');
+      const margin=Number(shoulderInput.value)/2+2;
+      if(importedLocalRoute.some(p=>p.x-margin<parsed.originX||p.x+margin>maxX||p.z-margin<parsed.originZ||p.z+margin>maxZ)) throw new Error('DEM не покрывает весь маршрут с запасом под обочины. Нужна карта с тем же origin и полным охватом трассы.');
       demData=parsed;
       demSampler=sampler;
       buildTerrain();
