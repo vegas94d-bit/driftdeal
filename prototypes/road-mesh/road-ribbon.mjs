@@ -70,6 +70,24 @@ export function buildRoadRibbon({
     previousPoint = { x: point.x, z: point.z, tangent: { x: tx, z: tz } };
   }
 
+  function segmentIntersection(a,b,c,d) {
+    const cross=(p,q,r)=>(q.x-p.x)*(r.z-p.z)-(q.z-p.z)*(r.x-p.x);
+    const denominator=(b.x-a.x)*(d.z-c.z)-(b.z-a.z)*(d.x-c.x);
+    if(Math.abs(denominator)<1e-9) return null;
+    const t=((c.x-a.x)*(d.z-c.z)-(c.z-a.z)*(d.x-c.x))/denominator;
+    const u=((c.x-a.x)*(b.z-a.z)-(c.z-a.z)*(b.x-a.x))/denominator;
+    if(t<=1e-5||t>=1-1e-5||u<=1e-5||u>=1-1e-5) return null;
+    return {x:a.x+t*(b.x-a.x),z:a.z+t*(b.z-a.z)};
+  }
+  const selfIntersections=[];
+  for(let i=0;i<stations.length-1;i++){
+    for(let j=i+2;j<stations.length-1;j++){
+      if(i===0&&j===stations.length-2) continue;
+      const hit=segmentIntersection(stations[i],stations[i+1],stations[j],stations[j+1]);
+      if(hit) selfIntersections.push({segmentA:i,segmentB:j,...hit});
+    }
+  }
+
   function buildStrip(widthSelector, clearance) {
     const positions = [], uvs = [], indices = [], leftEdge = [], rightEdge = [];
     let minTerrainClearance = Infinity, maxTerrainClearance = -Infinity;
@@ -117,12 +135,12 @@ export function buildRoadRibbon({
     routeLength: cumulativeDistance, minStationSpacing: minSpacing,
     maxStationSpacing: maxSpacing, minEstimatedRadius: minRadius,
     minRoadWidth, maxRoadWidth, minShoulderWidth, maxShoulderWidth,
-    maxAbsBankRadians, roadMinTerrainClearance: road.minTerrainClearance,
+    maxAbsBankRadians, selfIntersectionCount:selfIntersections.length, selfIntersections:selfIntersections.slice(0,20),\n    roadMinTerrainClearance: road.minTerrainClearance,
     shoulderMinTerrainClearance: shoulder.minTerrainClearance,
     finite: [...road.positions,...shoulder.positions].every(Number.isFinite)
   };
   if (!diagnostics.finite) throw new Error("generated geometry contains non-finite coordinates");
-  return { road, shoulder, stations, diagnostics };
+  return { road, shoulder, stations, diagnostics, selfIntersections };
 }
 
 export function toThreeGeometry(THREE, ribbon) {
