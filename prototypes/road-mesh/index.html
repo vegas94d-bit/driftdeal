@@ -175,7 +175,7 @@ try {
         return -Math.atan(curvature * 14);
       }
     });
-    roadGroup.clear();
+    for (const child of roadGroup.children) {\n      child.geometry?.dispose();\n      if (Array.isArray(child.material)) child.material.forEach(m=>m.dispose());\n      else child.material?.dispose();\n    }\n    roadGroup.clear();
     shoulderMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.shoulder),
       new THREE.MeshStandardMaterial({color:0x898675,roughness:1,side:THREE.DoubleSide,wireframe}));
     roadMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.road),
