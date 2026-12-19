@@ -1,0 +1,19 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+
+const html=readFileSync(new URL("./index.html",import.meta.url),"utf8");
+const modules=[...html.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)];
+test("viewer has one module script and valid JavaScript syntax",()=>{
+  assert.equal(modules.length,1,"expected one inline module script");
+  const check=spawnSync(process.execPath,["--check","--input-type=module"],{input:modules[0][1],encoding:"utf8"});
+  assert.equal(check.status,0,check.stderr||check.stdout);
+});
+
+test("viewer references existing local modules and controls",()=>{
+  for(const name of ["road-ribbon.mjs","route-import.mjs"])
+    assert.ok(html.includes("./"+name),"missing module reference "+name);
+  for(const id of ["roadWidth","shoulderWidth","segments","terrainToggle","shoulderToggle","wireToggle","topToggle","resetView","gpxFile","demFile","routeStatus","stats"])
+    assert.ok(html.includes('id="'+id+'"'),"missing UI control "+id);
+});
