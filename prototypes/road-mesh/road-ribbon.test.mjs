@@ -14,6 +14,11 @@ test("builds separate road and shoulder meshes with stable topology",()=>{
   assert.equal(r.road.positions.length,11*2*3);
   assert.equal(r.shoulder.positions.length,11*2*3);
   assert.equal(r.road.indices.length,10*6);
+  const p=r.road.positions;
+  const ux=p[6]-p[0],uy=p[7]-p[1],uz=p[8]-p[2];
+  const vx=p[3]-p[0],vy=p[4]-p[1],vz=p[5]-p[2];
+  const normalY=uz*vx-ux*vz;
+  assert.ok(normalY>0,"road triangle winding must face upward");
   assert.equal(r.diagnostics.stationCount,11);
   assert.equal(r.diagnostics.routeLength,100);
   assert.equal(r.diagnostics.finite,true);
