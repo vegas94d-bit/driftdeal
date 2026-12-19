@@ -52,6 +52,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildRoadRibbon, toThreeGeometry } from './road-ribbon.mjs';
 import { parseGpx, projectGpxToLocal, resamplePolyline, createGridHeightSampler } from './route-import.mjs';
+import { alignRouteToTerrain } from './terrain-analysis.mjs';
 
 const errorBox = document.getElementById('error');
 try {
@@ -287,14 +288,15 @@ try {
   });
   function rebuildImportedRoute() {
     if (!importedLocalRoute) return;
-    const elevations=importedLocalRoute.map(p=>p.y).filter(Number.isFinite);
-    const baseElevation=elevations.length?elevations[0]:null;
-    const points=importedLocalRoute.map(p=>new THREE.Vector3(
-      p.x,
-      demData && p.y!==null ? p.y : terrainHeight(p.x,p.z)+(baseElevation!==null&&p.y!==null?p.y-baseElevation:0),
-      p.z
-    ));
+    const terrainProfile=alignRouteToTerrain(importedLocalRoute,terrainHeight);
+    const points=terrainProfile.points.map(p=>new THREE.Vector3(p.x,p.y,p.z));
     route=new THREE.CatmullRomCurve3(points,false,'centripetal',0.35);
+    const profile=terrainProfile.diagnostics;
+    $('routeStatus').dataset.profile=
+      'DEM/terrain '+profile.minTerrainElevation.toFixed(1)+'–'+profile.maxTerrainElevation.toFixed(1)+' м; '+
+      'подъём '+profile.elevationGain.toFixed(1)+' м; спуск '+profile.elevationLoss.toFixed(1)+' м; '+
+      'макс. уклон '+profile.maxAbsGradePercent.toFixed(1)+'%; '+
+      (profile.usedGpxElevationProfile?'GPX-профиль применён относительно DEM':'использован только DEM-профиль');
     rebuildRoad();
     rebuildMarkers();
     const center=points[Math.floor(points.length/2)];
@@ -306,7 +308,7 @@ try {
   function assertDemCoverage(points,dem) {
     const minX=dem.originX,minZ=dem.originZ;
     const maxX=minX+(dem.width-1)*dem.spacingX,maxZ=minZ+(dem.height-1)*dem.spacingZ;
-    const margin=Number(shoulderInput.value)/2+2;
+    const margin=Math.max(Number(shoulderInput.value)/2+2,Number(widthInput.value)/2+2);
     if(points.some(p=>p.x-margin<minX||p.x+margin>maxX||p.z-margin<minZ||p.z+margin>maxZ))
       throw new Error('DEM не покрывает весь маршрут с запасом под обочины. Проверьте начало координат и размер карты.');
   }
@@ -331,14 +333,14 @@ try {
     try {
       if(!importedLocalRoute) throw new Error('Сначала загрузите GPX, чтобы DEM и маршрут использовали одно начало координат.');
       const parsed=JSON.parse(await file.text());
-      const sampler=createGridHeightSampler(parsed,{outside:'clamp'});
+      const sampler=createGridHeightSampler(parsed,{outside:'throw'});
       if(!Number.isFinite(parsed.originX)||!Number.isFinite(parsed.originZ)) throw new Error('DEM должен содержать originX и originZ');
       assertDemCoverage(importedLocalRoute,parsed);
       demData=parsed;
       demSampler=sampler;
       buildTerrain();
       if(importedLocalRoute) rebuildImportedRoute(); else rebuildRoad();
-      $('routeStatus').textContent='DEM загружен: '+parsed.width+' × '+parsed.height+' узлов; шаг '+parsed.spacingX+' × '+parsed.spacingZ+' м. Вне покрытия DEM высота ограничивается краевыми значениями.';
+      $('routeStatus').textContent='DEM загружен: '+parsed.width+' × '+parsed.height+' узлов; шаг '+parsed.spacingX+' × '+parsed.spacingZ+' м. Вне покрытия DEM выборка запрещена; требуется полный охват дороги и обочин.';
     } catch(error) {
       $('routeStatus').textContent='Ошибка DEM: '+(error?.message||String(error));
     }
