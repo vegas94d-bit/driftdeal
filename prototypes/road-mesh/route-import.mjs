@@ -24,6 +24,68 @@ export function parseGpx(xml) {
   return points;
 }
 
+
+function geoJsonCoordinateToPoint(coordinate) {
+  if(!Array.isArray(coordinate)||coordinate.length<2)
+    throw new TypeError("GeoJSON coordinates must contain longitude and latitude");
+  const lon=Number(coordinate[0]),lat=Number(coordinate[1]);
+  const elevation=coordinate.length>2&&Number.isFinite(Number(coordinate[2]))?Number(coordinate[2]):null;
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)
+    throw new Error("GeoJSON contains invalid latitude/longitude");
+  return {lat,lon,elevation};
+}
+
+/**
+ * Parses a GeoJSON LineString, MultiLineString or FeatureCollection.
+ * Multiple line fragments must form one connected route; disconnected features
+ * are rejected rather than silently joined in an arbitrary order.
+ */
+export function parseGeoJsonRoute(input) {
+  if(!input||typeof input!=="object") throw new TypeError("GeoJSON object is required");
+  const geometries=[];
+  const collect=value=>{
+    if(!value)return;
+    if(value.type==="FeatureCollection"){
+      if(!Array.isArray(value.features))throw new TypeError("FeatureCollection.features must be an array");
+      value.features.forEach(feature=>collect(feature?.geometry));
+    } else if(value.type==="Feature") collect(value.geometry);
+    else if(value.type==="GeometryCollection"){
+      if(!Array.isArray(value.geometries))throw new TypeError("GeometryCollection.geometries must be an array");
+      value.geometries.forEach(collect);
+    } else if(value.type==="LineString") geometries.push(value.coordinates);
+    else if(value.type==="MultiLineString"){
+      if(!Array.isArray(value.coordinates))throw new TypeError("MultiLineString.coordinates must be an array");
+      geometries.push(...value.coordinates);
+    } else throw new TypeError("GeoJSON route must contain LineString or MultiLineString geometry");
+  };
+  collect(input);
+  let lines=geometries.map(line=>{
+    if(!Array.isArray(line)||line.length<2)throw new TypeError("each GeoJSON line must contain at least two coordinates");
+    return line.map(geoJsonCoordinateToPoint);
+  });
+  if(!lines.length)throw new Error("GeoJSON contains no route lines");
+  const same=(a,b)=>Math.abs(a.lon-b.lon)<1e-8&&Math.abs(a.lat-b.lat)<1e-8;
+  const route=lines.shift();
+  while(lines.length){
+    let joined=false;
+    for(let i=0;i<lines.length&&!joined;i++){
+      const line=lines[i],first=line[0],last=line[line.length-1];
+      if(same(route[route.length-1],first)){
+        route.push(...line.slice(1));joined=true;
+      } else if(same(route[route.length-1],last)){
+        route.push(...line.slice(0,-1).reverse());joined=true;
+      } else if(same(route[0],last)){
+        route.unshift(...line.slice(0,-1));joined=true;
+      } else if(same(route[0],first)){
+        route.unshift(...line.slice(1).reverse());joined=true;
+      }
+      if(joined)lines.splice(i,1);
+    }
+    if(!joined)throw new Error("GeoJSON contains disconnected route fragments; select one continuous road");
+  }
+  return route;
+}
+
 export function projectGpxToLocal(points, origin = null) {
   if (!Array.isArray(points)||points.length<2) throw new TypeError("at least two geographic points are required");
   for(let i=0;i<points.length;i++){
