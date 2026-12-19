@@ -108,7 +108,7 @@ test("smooth envelopes compose deterministically and retain source data", () => 
   ]);
   assert.deepEqual(points, before);
   assert.equal(result.diagnostics.sourcePreserved, true);
-  assert.ok(result.points[9].width > 9 && result.points[9].width < 11);
+  assert.ok(result.points[8].width > 9 && result.points[8].width < 11);
   assert.ok(result.points.every(p => Number.isFinite(p.gameplayOffset.lateral)));
 });
 
