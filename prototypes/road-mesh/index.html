@@ -26,6 +26,9 @@
   button:hover{background:#35453d}
   .stats{border-top:1px solid #455047;padding-top:9px;margin-top:10px;color:#c0cabe;line-height:1.6}
   .muted{color:#91a096;font-size:10px}
+  .filepick{display:block;margin:10px 0 5px}
+  .filepick input{width:100%;font-size:10px;color:#b9c5b9}
+  .status{font-size:10px;color:#b9c5b9;line-height:1.4;margin-top:6px}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}
@@ -42,12 +45,13 @@
     <span><i class="key" style="background:#52634f"></i>рельеф</span>
   </div>
 </div>
-<div class="panel"><h2>Параметры геометрии</h2><div class="control"><label for="roadWidth">Ширина асфальта</label><output id="roadWidthValue">12 м</output><input id="roadWidth" type="range" min="6" max="18" step="0.5" value="12"></div><div class="control"><label for="shoulderWidth">Ширина обочины</label><output id="shoulderWidthValue">18 м</output><input id="shoulderWidth" type="range" min="10" max="28" step="0.5" value="18"></div><div class="control"><label for="segments">Сегментация</label><output id="segmentsValue">700</output><input id="segments" type="range" min="150" max="1400" step="50" value="700"></div><div class="toggles"><button id="terrainToggle">Рельеф: вкл.</button><button id="shoulderToggle">Обочина: вкл.</button><button id="wireToggle">Сетка: выкл.</button><button id="topToggle">Вид сверху</button></div><button id="resetView">Сбросить камеру</button><div class="stats" id="stats">Расчёт геометрии…</div><div class="muted">Изменения применяются к тестовой трассе сразу.</div></div><div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
+<div class="panel"><h2>Параметры геометрии</h2><div class="control"><label for="roadWidth">Ширина асфальта</label><output id="roadWidthValue">12 м</output><input id="roadWidth" type="range" min="6" max="18" step="0.5" value="12"></div><div class="control"><label for="shoulderWidth">Ширина обочины</label><output id="shoulderWidthValue">18 м</output><input id="shoulderWidth" type="range" min="10" max="28" step="0.5" value="18"></div><div class="control"><label for="segments">Сегментация</label><output id="segmentsValue">700</output><input id="segments" type="range" min="150" max="1400" step="50" value="700"></div><div class="toggles"><button id="terrainToggle">Рельеф: вкл.</button><button id="shoulderToggle">Обочина: вкл.</button><button id="wireToggle">Сетка: выкл.</button><button id="topToggle">Вид сверху</button></div><button id="resetView">Сбросить камеру</button><label class="filepick">Загрузить GPX-маршрут<input id="gpxFile" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml"></label><div class="status" id="routeStatus">Сейчас используется синтетическая тестовая трасса. GPX импортируется как план маршрута; для точных высот нужен DEM.</div><div class="stats" id="stats">Расчёт геометрии…</div><div class="muted">Изменения применяются к тестовой трассе сразу.</div></div><div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
 <div class="error" id="error"></div>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildRoadRibbon, toThreeGeometry } from './road-ribbon.mjs';
+import { parseGpx, projectGpxToLocal, resamplePolyline } from './route-import.mjs';
 
 const errorBox = document.getElementById('error');
 try {
@@ -144,7 +148,7 @@ try {
 
 
   buildTerrain();
-  const route = makeTestCenterline();
+  let route = makeTestCenterline();
 
   //   // Live geometry controls rebuild only the road layers; terrain and route remain stable.
   const terrainMeshes = scene.children.filter(o => o.isMesh && o.geometry?.attributes?.color);
@@ -228,7 +232,31 @@ try {
     controls.target.set(0,40,0);
     controls.update();
   });
+  $('gpxFile').addEventListener('change',async event=>{
+    const file=event.target.files?.[0];
+    if(!file) return;
+    try {
+      const geographic=parseGpx(await file.text());
+      const local=projectGpxToLocal(geographic);
+      const sampled=resamplePolyline(local,4);
+      const elevations=sampled.map(p=>p.y).filter(Number.isFinite);
+      const baseElevation=elevations.length?elevations[0]:null;
+      const points=sampled.map(p=>new THREE.Vector3(
+        p.x, terrainHeight(p.x,p.z)+(baseElevation!==null&&p.y!==null?p.y-baseElevation:0), p.z
+      ));
+      route=new THREE.CatmullRomCurve3(points,false,'centripetal',0.35);
+      rebuildRoad();
+      rebuildMarkers();
+      controls.target.set(points[Math.floor(points.length/2)].x,points[Math.floor(points.length/2)].y,points[Math.floor(points.length/2)].z);
+      controls.update();
+      $('routeStatus').textContent='Загружено точек: '+geographic.length+'. Длина маршрута: '+sampled[sampled.length-1].distance.toFixed(0)+' м. Высотный профиль относительный; синтетический terrain не является DEM.';
+    } catch(error) {
+      $('routeStatus').textContent='Не удалось импортировать GPX: '+(error?.message||String(error));
+    }
+  });
 
+  const markerGroup = new THREE.Group();
+  scene.add(markerGroup);
   function marker(u, color) {
     const p = route.getPointAt(u);
     const marker = new THREE.Mesh(
@@ -237,10 +265,15 @@ try {
     );
     marker.position.set(p.x, p.y + 9, p.z);
     marker.castShadow = true;
-    scene.add(marker);
+    markerGroup.add(marker);
   }
-  marker(0.015, 0xc94e3d);
-  marker(0.985, 0xe2d6ae);
+  function rebuildMarkers() {
+    for (const child of markerGroup.children) { child.geometry?.dispose(); child.material?.dispose(); }
+    markerGroup.clear();
+    marker(0.015, 0xc94e3d);
+    marker(0.985, 0xe2d6ae);
+  }
+  rebuildMarkers();
 
   const grid = new THREE.GridHelper(1800, 36, 0x89938a, 0x89938a);
   grid.position.y = -4;
