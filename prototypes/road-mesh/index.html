@@ -54,6 +54,7 @@ import { buildRoadRibbon, toThreeGeometry } from './road-ribbon.mjs';
 import { parseGpx, parseGeoJsonRoute, parseOverpassRoute, projectGpxToLocal, resamplePolyline, createGridHeightSampler } from './route-import.mjs';
 import { alignRouteToTerrain } from './terrain-analysis.mjs';
 import { buildGameplaySegment } from './segment-package.mjs';
+import { buildGradedTerrainMesh, toThreeTerrainGeometry } from './terrain-mesh.mjs';
 
 const errorBox = document.getElementById('error');
 try {
@@ -149,6 +150,60 @@ try {
     const mesh = new THREE.Mesh(g, m);
     mesh.receiveShadow = true;
     terrainGroup.add(mesh);
+  }
+
+  // Build a DEM-backed, road-graded terrain tile around the currently visible road.
+  // Crop first: the grading solver compares terrain vertices against route stations.
+  function buildGradedTerrain() {
+    if (!demData || !currentRibbons?.stations?.length) return false;
+    const stations = currentRibbons.stations;
+    const margin = 65;
+    const minX = Math.min(...stations.map(p=>p.x))-margin;
+    const maxX = Math.max(...stations.map(p=>p.x))+margin;
+    const minZ = Math.min(...stations.map(p=>p.z))-margin;
+    const maxZ = Math.max(...stations.map(p=>p.z))+margin;
+    const col0 = Math.max(0, Math.floor((minX-demData.originX)/demData.spacingX));
+    const row0 = Math.max(0, Math.floor((minZ-demData.originZ)/demData.spacingZ));
+    const col1 = Math.min(demData.width-1, Math.ceil((maxX-demData.originX)/demData.spacingX));
+    const row1 = Math.min(demData.height-1, Math.ceil((maxZ-demData.originZ)/demData.spacingZ));
+    const columns = col1-col0+1, rows = row1-row0+1;
+    if (columns < 2 || rows < 2) throw new Error('DEM crop is too small for the selected road segment');
+    const values = new Array(columns*rows);
+    for(let row=0;row<rows;row++)
+      for(let column=0;column<columns;column++)
+        values[row*columns+column]=demData.values[(row0+row)*demData.width+col0+column];
+    const meshData = buildGradedTerrainMesh({
+      originX:demData.originX+col0*demData.spacingX,
+      originZ:demData.originZ+row0*demData.spacingZ,
+      columns,rows,spacingX:demData.spacingX,spacingZ:demData.spacingZ,
+      elevations:values,stations,
+      foundationHalfWidth:Math.max(...stations.map(s=>s.shoulderW/2)),
+      refineFactor:Math.min(2,Math.max(1,Math.floor(12/Math.max(demData.spacingX,demData.spacingZ)))),
+      maxDistance:60
+    });
+    for(const child of terrainGroup.children){
+      child.geometry?.dispose();
+      if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());
+      else child.material?.dispose();
+    }
+    terrainGroup.clear();
+    const colors=[];
+    const low=new THREE.Color(0x354637),mid=new THREE.Color(0x596a51),high=new THREE.Color(0x7c8068);
+    for(let i=1;i<meshData.positions.length;i+=3){
+      const t=THREE.MathUtils.clamp((meshData.positions[i]+10)/145,0,1);
+      const color=t<.55?low.clone().lerp(mid,t/.55):mid.clone().lerp(high,(t-.55)/.45);
+      colors.push(color.r,color.g,color.b);
+    }
+    const geometry=toThreeTerrainGeometry(THREE,meshData);
+    geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+    const terrain=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0}));
+    terrain.receiveShadow=true;
+    terrainGroup.add(terrain);
+    $('routeStatus').dataset.grading=
+      'DEM terrain '+columns+'×'+rows+' узлов · '+meshData.diagnostics.vertexCount.toLocaleString('ru-RU')+
+      ' вершин · выемка до '+meshData.grading.maxCut.toFixed(2)+' м · насыпь до '+
+      meshData.grading.maxFill.toFixed(2)+' м · изменено '+meshData.grading.changedSampleCount+' узлов';
+    return true;
   }
 
   function makeTestCenterline() {
@@ -304,6 +359,7 @@ try {
     const points=segment.points.map(p=>new THREE.Vector3(p.x,p.y??0,p.z));
     route=new THREE.CatmullRomCurve3(points,false,'centripetal',0.35);
     rebuildRoad();
+    if(demData) buildGradedTerrain();
     rebuildMarkers();
     focusRoute(points);
     $('segmentStatus').textContent=
@@ -318,6 +374,7 @@ try {
     const points=alignedRoutePoints.map(p=>new THREE.Vector3(p.x,p.y??0,p.z));
     route=new THREE.CatmullRomCurve3(points,false,'centripetal',0.35);
     rebuildRoad();
+    if(demData) buildGradedTerrain();
     rebuildMarkers();
     focusRoute(points);
     $('segmentStatus').textContent='Показан весь маршрут · '+points.length+' станций. Исходная геометрия без игровых правок.';
@@ -384,6 +441,7 @@ try {
       demSampler=sampler;
       buildTerrain();
       if(importedLocalRoute) rebuildImportedRoute(); else rebuildRoad();
+      if(importedLocalRoute && currentRibbons) buildGradedTerrain();
       $('routeStatus').textContent='DEM загружен: '+parsed.width+' × '+parsed.height+' узлов; шаг '+parsed.spacingX+' × '+parsed.spacingZ+' м. '+$('routeStatus').dataset.profile+'. За пределами DEM экстраполяция запрещена.';
     } catch(error) {
       $('routeStatus').textContent='Ошибка DEM: '+(error?.message||String(error));
