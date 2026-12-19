@@ -71,7 +71,6 @@ export function buildRoadRibbon({
   }
 
   function segmentIntersection(a,b,c,d) {
-    const cross=(p,q,r)=>(q.x-p.x)*(r.z-p.z)-(q.z-p.z)*(r.x-p.x);
     const denominator=(b.x-a.x)*(d.z-c.z)-(b.z-a.z)*(d.x-c.x);
     if(Math.abs(denominator)<1e-9) return null;
     const t=((c.x-a.x)*(d.z-c.z)-(c.z-a.z)*(d.x-c.x))/denominator;
@@ -135,7 +134,8 @@ export function buildRoadRibbon({
     routeLength: cumulativeDistance, minStationSpacing: minSpacing,
     maxStationSpacing: maxSpacing, minEstimatedRadius: minRadius,
     minRoadWidth, maxRoadWidth, minShoulderWidth, maxShoulderWidth,
-    maxAbsBankRadians, selfIntersectionCount:selfIntersections.length, selfIntersections:selfIntersections.slice(0,20),\n    roadMinTerrainClearance: road.minTerrainClearance,
+    maxAbsBankRadians, selfIntersectionCount:selfIntersections.length, selfIntersections:selfIntersections.slice(0,20),
+    roadMinTerrainClearance: road.minTerrainClearance,
     shoulderMinTerrainClearance: shoulder.minTerrainClearance,
     finite: [...road.positions,...shoulder.positions].every(Number.isFinite)
   };
