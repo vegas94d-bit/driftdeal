@@ -25,5 +25,7 @@ test("terrain group is initialized before its first build and DEM coverage is ch
   assert.ok(html.includes("assertDemCoverage(importedLocalRoute,parsed)"),"DEM must cover the imported route");
   assert.ok(html.includes("createGridHeightSampler(parsed,{outside:'throw'})"),"DEM extrapolation outside source coverage must be rejected");
   assert.ok(html.includes("alignRouteToTerrain(importedLocalRoute,terrainHeight)"),"GPX road profile must be aligned to the DEM datum");
+  assert.ok(html.includes("parseGeoJsonRoute(JSON.parse(raw))"),"viewer must accept GeoJSON route files");
+  assert.ok(html.includes("geojson|json"),"viewer must detect GeoJSON file extensions");
   assert.ok(html.includes("if(!demData) buildTerrain()"),"synthetic terrain should expand to imported route bounds");
 });
