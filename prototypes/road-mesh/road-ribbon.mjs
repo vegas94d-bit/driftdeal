@@ -152,7 +152,7 @@ export function buildRoadRibbon({
       leftEdge.push(left); rightEdge.push(right);
       if (i < segments) {
         const n = i * 2;
-        indices.push(n,n+1,n+2,n+1,n+3,n+2);
+        indices.push(n,n+2,n+1,n+1,n+2,n+3);
       }
     }
     return {
