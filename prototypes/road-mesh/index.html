@@ -45,7 +45,7 @@
     <span><i class="key" style="background:#52634f"></i>рельеф</span>
   </div>
 </div>
-<div class="panel"><h2>Параметры геометрии</h2><div class="control"><label for="roadWidth">Ширина асфальта</label><output id="roadWidthValue">12 м</output><input id="roadWidth" type="range" min="6" max="18" step="0.5" value="12"></div><div class="control"><label for="shoulderWidth">Общая ширина основания</label><output id="shoulderWidthValue">18 м</output><input id="shoulderWidth" type="range" min="10" max="28" step="0.5" value="18"></div><div class="control"><label for="segments">Сегментация</label><output id="segmentsValue">700</output><input id="segments" type="range" min="150" max="1400" step="50" value="700"></div><div class="toggles"><button id="terrainToggle">Рельеф: вкл.</button><button id="shoulderToggle">Обочина: вкл.</button><button id="wireToggle">Сетка: выкл.</button><button id="topToggle">Вид сверху</button></div><button id="resetView">Сбросить камеру</button><label class="filepick">Загрузить GPX-маршрут<input id="gpxFile" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml"></label><label class="filepick">Загрузить DEM JSON<input id="demFile" type="file" accept=".json,application/json"></label><div class="status" id="routeStatus">Сейчас используется синтетическая тестовая трасса. GPX импортируется как план маршрута; для точных высот нужен DEM.</div><div class="stats" id="stats">Расчёт геометрии…</div><div class="muted">Изменения применяются к тестовой трассе сразу.</div></div><div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
+<div class="panel"><h2>Параметры геометрии</h2><div class="control"><label for="roadWidth">Ширина асфальта</label><output id="roadWidthValue">12 м</output><input id="roadWidth" type="range" min="6" max="18" step="0.5" value="12"></div><div class="control"><label for="shoulderWidth">Общая ширина основания</label><output id="shoulderWidthValue">18 м</output><input id="shoulderWidth" type="range" min="10" max="28" step="0.5" value="18"></div><div class="control"><label for="segments">Сегментация</label><output id="segmentsValue">700</output><input id="segments" type="range" min="150" max="1400" step="50" value="700"></div><div class="toggles"><button id="terrainToggle">Рельеф: вкл.</button><button id="shoulderToggle">Обочина: вкл.</button><button id="wireToggle">Сетка: выкл.</button><button id="topToggle">Вид сверху</button></div><button id="resetView">Сбросить камеру</button><button id="exportRoad">Экспорт геометрии JSON</button><label class="filepick">Загрузить GPX-маршрут<input id="gpxFile" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml"></label><label class="filepick">Загрузить DEM JSON<input id="demFile" type="file" accept=".json,application/json"></label><div class="status" id="routeStatus">Сейчас используется синтетическая тестовая трасса. GPX импортируется как план маршрута; для точных высот нужен DEM.</div><div class="stats" id="stats">Расчёт геометрии…</div><div class="muted">Изменения применяются к тестовой трассе сразу.</div></div><div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
 <div class="error" id="error"></div>
 <script type="module">
 import * as THREE from 'three';
@@ -170,7 +170,7 @@ try {
   // Live geometry controls rebuild only the road layers; terrain and route remain stable.
   const roadGroup = new THREE.Group();
   scene.add(roadGroup);
-  let roadMesh, shoulderMesh;
+  let roadMesh, shoulderMesh, currentRibbons = null;
   let wireframe = false;
   const $ = id => document.getElementById(id);
   const widthInput = $('roadWidth'), shoulderInput = $('shoulderWidth'), segmentsInput = $('segments');
@@ -201,6 +201,7 @@ try {
       else child.material?.dispose();
     }
     roadGroup.clear();
+    currentRibbons = ribbons;
     shoulderMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.shoulder),
       new THREE.MeshStandardMaterial({color:0x898675,roughness:1,side:THREE.DoubleSide,wireframe}));
     roadMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.road),
@@ -252,6 +253,37 @@ try {
     camera.position.copy(defaultCamera);
     controls.target.set(0,40,0);
     controls.update();
+  });
+  $('exportRoad').addEventListener('click',()=>{
+    if(!currentRibbons) return;
+    const payload={
+      schema:'driftdeal.road-mesh.v1',
+      units:'meters',
+      coordinateSystem:'local-metric-x-east-z-south',
+      source:importedLocalRoute?'gpx':'synthetic-test-route',
+      stations:currentRibbons.stations.map(s=>({
+        x:s.x,y:s.y,z:s.z,distance:s.distance,
+        roadWidth:s.roadW,baseWidth:s.shoulderW,bankRadians:s.bank
+      })),
+      road:{
+        positions:Array.from(currentRibbons.road.positions),
+        uvs:Array.from(currentRibbons.road.uvs),
+        indices:Array.from(currentRibbons.road.indices)
+      },
+      shoulder:{
+        positions:Array.from(currentRibbons.shoulder.positions),
+        uvs:Array.from(currentRibbons.shoulder.uvs),
+        indices:Array.from(currentRibbons.shoulder.indices)
+      },
+      diagnostics:currentRibbons.diagnostics
+    };
+    const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement('a');
+    link.href=url;
+    link.download='driftdeal-road-mesh.json';
+    link.click();
+    URL.revokeObjectURL(url);
   });
   function rebuildImportedRoute() {
     if (!importedLocalRoute) return;
