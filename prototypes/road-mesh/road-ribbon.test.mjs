@@ -2,75 +2,56 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildRoadRibbon } from "./road-ribbon.mjs";
 
-function straightCurve(length = 100, y = 10) {
+function straightCurve(length=100,y=10) {
   return {
-    getPointAt(u) { return { x: u * length, y, z: 0 }; },
-    getTangentAt() { return { x: 1, y: 0, z: 0 }; }
+    getPointAt(u){return {x:u*length,y,z:0};},
+    getTangentAt(){return {x:1,y:0,z:0};}
   };
 }
 
-test("builds separate road and shoulder meshes with expected topology", () => {
-  const result = buildRoadRibbon({
-    curve: straightCurve(),
-    sampleHeight: () => 0,
-    segments: 10,
-    roadWidth: 10,
-    shoulderWidth: 16,
-    clearance: 0.2
-  });
-  assert.equal(result.road.positions.length, 11 * 2 * 3);
-  assert.equal(result.shoulder.positions.length, 11 * 2 * 3);
-  assert.equal(result.road.indices.length, 10 * 6);
-  assert.equal(result.diagnostics.stationCount, 11);
-  assert.equal(result.diagnostics.finite, true);
-  assert.equal(result.road.positions[1], 10.2);
+test("builds separate road and shoulder meshes with stable topology",()=>{
+  const r=buildRoadRibbon({curve:straightCurve(),sampleHeight:()=>0,segments:10,roadWidth:10,shoulderWidth:16});
+  assert.equal(r.road.positions.length,11*2*3);
+  assert.equal(r.shoulder.positions.length,11*2*3);
+  assert.equal(r.road.indices.length,10*6);
+  assert.equal(r.diagnostics.stationCount,11);
+  assert.equal(r.diagnostics.routeLength,100);
+  assert.equal(r.diagnostics.finite,true);
+  assert.ok(Math.abs(r.road.positions[1]-10.22)<1e-5);
+  assert.ok(r.road.positions[1]>r.shoulder.positions[1]);
 });
 
-test("supports variable width and bank profiles", () => {
-  const result = buildRoadRibbon({
-    curve: straightCurve(),
-    sampleHeight: (x, z) => z * 0.1,
-    segments: 4,
-    roadWidthAt: u => 8 + u * 4,
-    shoulderWidthAt: u => 14 + u * 4,
-    bankAt: () => 0.5,
-    maxBankRadians: 0.1
+test("supports variable widths, height offsets and clamped bank profiles",()=>{
+  const r=buildRoadRibbon({
+    curve:straightCurve(),sampleHeight:(x,z)=>z*.1,segments:4,
+    roadWidthAt:u=>8+u*4,shoulderWidthAt:u=>14+u*4,
+    bankAt:()=>.5,maxBankRadians:.1,heightOffsetAt:u=>u*2
   });
-  assert.equal(result.diagnostics.minRoadWidth, 8);
-  assert.equal(result.diagnostics.maxRoadWidth, 12);
-  assert.ok(result.diagnostics.maxAbsBankRadians <= 0.1000001);
-  assert.equal(result.diagnostics.finite, true);
+  assert.equal(r.diagnostics.minRoadWidth,8);
+  assert.equal(r.diagnostics.maxRoadWidth,12);
+  assert.ok(r.diagnostics.maxAbsBankRadians<=.1000001);
+  assert.ok(r.stations[4].y-r.stations[0].y>1.9);
+  assert.equal(r.diagnostics.finite,true);
 });
 
-test("rejects invalid input and degenerate horizontal tangents", () => {
-  assert.throws(() => buildRoadRibbon({
-    curve: straightCurve(), sampleHeight: () => 0, segments: 1
-  }), /segments/);
-  assert.throws(() => buildRoadRibbon({
-    curve: straightCurve(), sampleHeight: () => 0, roadWidth: 12, shoulderWidth: 8
-  }), /widths/);
-  assert.throws(() => buildRoadRibbon({
-    curve: {
-      getPointAt: () => ({ x: 0, y: 0, z: 0 }),
-      getTangentAt: () => ({ x: 0, y: 1, z: 0 })
-    },
-    sampleHeight: () => 0,
-    segments: 2
-  }), /degenerate horizontal tangent/);
+test("rejects invalid input and degenerate tangents",()=>{
+  assert.throws(()=>buildRoadRibbon({curve:straightCurve(),sampleHeight:()=>0,segments:1}),/segments/);
+  assert.throws(()=>buildRoadRibbon({curve:straightCurve(),sampleHeight:()=>0,roadWidth:12,shoulderWidth:8}),/widths/);
+  assert.throws(()=>buildRoadRibbon({curve:straightCurve(),sampleHeight:()=>0,roadClearance:.1,shoulderClearance:.2}),/roadClearance/);
+  assert.throws(()=>buildRoadRibbon({
+    curve:{getPointAt:()=>({x:0,y:0,z:0}),getTangentAt:()=>({x:0,y:1,z:0})},
+    sampleHeight:()=>0,segments:2
+  }),/degenerate horizontal tangent/);
 });
 
-test("follows terrain cross-slope while preserving centerline elevation", () => {
-  const result = buildRoadRibbon({
-    curve: straightCurve(20, 50),
-    sampleHeight: (x, z) => z * 0.25,
-    segments: 2,
-    roadWidth: 8,
-    shoulderWidth: 12,
-    clearance: 0.15
+test("follows terrain cross-slope and reports positive clearance",()=>{
+  const r=buildRoadRibbon({
+    curve:straightCurve(20,50),sampleHeight:(x,z)=>z*.25,
+    segments:2,roadWidth:8,shoulderWidth:12,roadClearance:.2,shoulderClearance:.1
   });
-  // For a +X tangent the left edge is at negative Z and the right edge at positive Z.
-  const leftY = result.road.positions[1];
-  const rightY = result.road.positions[4];
-  assert.ok(leftY < 50.15);
-  assert.ok(rightY > 50.15);
+  const leftY=r.road.positions[1],rightY=r.road.positions[4];
+  assert.ok(leftY<50.2);
+  assert.ok(rightY>50.2);
+  assert.ok(r.diagnostics.roadMinTerrainClearance>0);
+  assert.ok(r.diagnostics.shoulderMinTerrainClearance>0);
 });
