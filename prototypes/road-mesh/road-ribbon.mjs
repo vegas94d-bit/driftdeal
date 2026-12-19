@@ -1,4 +1,63 @@
 /**
+ * Finds proper crossings between two X/Z polylines using a spatial hash.
+ * When only one line is supplied, non-adjacent segments of that line are compared.
+ */
+export function findPolylineIntersections(lineA,lineB=lineA,{cellSize=null,ignoreAdjacent=1,maxResults=1000}={}) {
+  if(!Array.isArray(lineA)||!Array.isArray(lineB)||lineA.length<2||lineB.length<2)
+    throw new TypeError("intersection inputs must be polylines with at least two points");
+  const sameLine=lineA===lineB;
+  const valid=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z);
+  if(!lineA.every(valid)||!lineB.every(valid)) throw new TypeError("polyline coordinates must be finite");
+  const segmentsA=lineA.length-1,segmentsB=lineB.length-1;
+  const lengths=[];
+  for(const line of sameLine?[lineA]:[lineA,lineB])
+    for(let i=0;i<line.length-1;i++) lengths.push(Math.hypot(line[i+1].x-line[i].x,line[i+1].z-line[i].z));
+  const avg=lengths.reduce((a,b)=>a+b,0)/Math.max(1,lengths.length);
+  const cell=Math.max(1,Number.isFinite(cellSize)&&cellSize>0?cellSize:avg*4);
+  const buckets=new Map();
+  const key=(x,z)=>x+","+z;
+  const bounds=(a,b)=>({
+    minX:Math.floor(Math.min(a.x,b.x)/cell),maxX:Math.floor(Math.max(a.x,b.x)/cell),
+    minZ:Math.floor(Math.min(a.z,b.z)/cell),maxZ:Math.floor(Math.max(a.z,b.z)/cell)
+  });
+  const cellsFor=(a,b)=>{
+    const q=bounds(a,b),out=[];
+    for(let x=q.minX;x<=q.maxX;x++)for(let z=q.minZ;z<=q.maxZ;z++)out.push(key(x,z));
+    return out;
+  };
+  for(let j=0;j<segmentsB;j++){
+    const a=lineB[j],b=lineB[j+1];
+    for(const k of cellsFor(a,b)){
+      if(!buckets.has(k))buckets.set(k,[]);
+      buckets.get(k).push(j);
+    }
+  }
+  const results=[],seen=new Set();
+  for(let i=0;i<segmentsA&&results.length<maxResults;i++){
+    const a=lineA[i],b=lineA[i+1],candidates=new Set();
+    for(const k of cellsFor(a,b))for(const j of buckets.get(k)||[])candidates.add(j);
+    for(const j of candidates){
+      if(sameLine&&(j<=i||Math.abs(j-i)<=ignoreAdjacent))continue;
+      const c=lineB[j],d=lineB[j+1];
+      const minAx=Math.min(a.x,b.x),maxAx=Math.max(a.x,b.x),minAz=Math.min(a.z,b.z),maxAz=Math.max(a.z,b.z);
+      if(maxAx<Math.min(c.x,d.x)-1e-8||minAx>Math.max(c.x,d.x)+1e-8||
+         maxAz<Math.min(c.z,d.z)-1e-8||minAz>Math.max(c.z,d.z)+1e-8)continue;
+      const denominator=(b.x-a.x)*(d.z-c.z)-(b.z-a.z)*(d.x-c.x);
+      if(Math.abs(denominator)<1e-9)continue;
+      const t=((c.x-a.x)*(d.z-c.z)-(c.z-a.z)*(d.x-c.x))/denominator;
+      const u=((c.x-a.x)*(b.z-a.z)-(c.z-a.z)*(b.x-a.x))/denominator;
+      if(t < -1e-5||t > 1+1e-5||u < -1e-5||u > 1+1e-5)continue;
+      const pair=i+":"+j;
+      if(seen.has(pair))continue;
+      seen.add(pair);
+      results.push({segmentA:i,segmentB:j,x:a.x+t*(b.x-a.x),z:a.z+t*(b.z-a.z)});
+      if(results.length>=maxResults)break;
+    }
+  }
+  return results;
+}
+
+/**
  * Driftdeal road ribbon generator — engine-agnostic geometry core.
  * curve: getPointAt(u), getTangentAt(u); sampleHeight(x,z): terrain elevation.
  */
@@ -70,22 +129,7 @@ export function buildRoadRibbon({
     previousPoint = { x: point.x, z: point.z, tangent: { x: tx, z: tz } };
   }
 
-  function segmentIntersection(a,b,c,d) {
-    const denominator=(b.x-a.x)*(d.z-c.z)-(b.z-a.z)*(d.x-c.x);
-    if(Math.abs(denominator)<1e-9) return null;
-    const t=((c.x-a.x)*(d.z-c.z)-(c.z-a.z)*(d.x-c.x))/denominator;
-    const u=((c.x-a.x)*(b.z-a.z)-(c.z-a.z)*(b.x-a.x))/denominator;
-    if(t < -1e-5 || t > 1+1e-5 || u < -1e-5 || u > 1+1e-5) return null;
-    return {x:a.x+t*(b.x-a.x),z:a.z+t*(b.z-a.z)};
-  }
-  const selfIntersections=[];
-  for(let i=0;i<stations.length-1;i++){
-    for(let j=i+2;j<stations.length-1;j++){
-      if(i===0&&j===stations.length-2) continue;
-      const hit=segmentIntersection(stations[i],stations[i+1],stations[j],stations[j+1]);
-      if(hit) selfIntersections.push({segmentA:i,segmentB:j,...hit});
-    }
-  }
+  const selfIntersections=findPolylineIntersections(stations);
 
   function buildStrip(widthSelector, clearance) {
     const positions = [], uvs = [], indices = [], leftEdge = [], rightEdge = [];
@@ -128,19 +172,47 @@ export function buildRoadRibbon({
     minShoulderWidth = Math.min(minShoulderWidth,s.shoulderW); maxShoulderWidth = Math.max(maxShoulderWidth,s.shoulderW);
     maxAbsBankRadians = Math.max(maxAbsBankRadians,Math.abs(s.bank));
   }
+  const roadLeftCrossings=findPolylineIntersections(road.leftEdge);
+  const roadRightCrossings=findPolylineIntersections(road.rightEdge);
+  const shoulderLeftCrossings=findPolylineIntersections(shoulder.leftEdge);
+  const shoulderRightCrossings=findPolylineIntersections(shoulder.rightEdge);
+  const roadFoldCrossings=findPolylineIntersections(road.leftEdge,road.rightEdge);
+  const shoulderFoldCrossings=findPolylineIntersections(shoulder.leftEdge,shoulder.rightEdge);
+  const offsetIntersections=[
+    ...roadLeftCrossings.map(v=>({...v,boundary:"road-left"})),
+    ...roadRightCrossings.map(v=>({...v,boundary:"road-right"})),
+    ...shoulderLeftCrossings.map(v=>({...v,boundary:"shoulder-left"})),
+    ...shoulderRightCrossings.map(v=>({...v,boundary:"shoulder-right"})),
+    ...roadFoldCrossings.map(v=>({...v,boundary:"road-cross-edge"})),
+    ...shoulderFoldCrossings.map(v=>({...v,boundary:"shoulder-cross-edge"}))
+  ];
+  let maxAbsGradePercent=0,elevationGain=0,elevationLoss=0;
+  for(let i=1;i<stations.length;i++){
+    const a=stations[i-1],b=stations[i],dx=Math.hypot(b.x-a.x,b.z-a.z);
+    const rise=b.y-a.y,grade=dx>1e-8?rise/dx*100:0;
+    maxAbsGradePercent=Math.max(maxAbsGradePercent,Math.abs(grade));
+    if(rise>0)elevationGain+=rise;else elevationLoss-=rise;
+  }
   const diagnostics = {
     stationCount: stations.length, roadVertexCount: road.positions.length / 3,
     shoulderVertexCount: shoulder.positions.length / 3,
     routeLength: cumulativeDistance, minStationSpacing: minSpacing,
     maxStationSpacing: maxSpacing, minEstimatedRadius: minRadius,
     minRoadWidth, maxRoadWidth, minShoulderWidth, maxShoulderWidth,
-    maxAbsBankRadians, selfIntersectionCount:selfIntersections.length, selfIntersections:selfIntersections.slice(0,20),
+    maxAbsBankRadians, maxAbsGradePercent, elevationGain, elevationLoss,
+    selfIntersectionCount:selfIntersections.length, selfIntersections:selfIntersections.slice(0,20),
+    roadBoundaryIntersectionCount:roadLeftCrossings.length+roadRightCrossings.length,
+    shoulderBoundaryIntersectionCount:shoulderLeftCrossings.length+shoulderRightCrossings.length,
+    roadFoldIntersectionCount:roadFoldCrossings.length,
+    shoulderFoldIntersectionCount:shoulderFoldCrossings.length,
+    offsetIntersectionCount:offsetIntersections.length,
+    offsetIntersections:offsetIntersections.slice(0,20),
     roadMinTerrainClearance: road.minTerrainClearance,
     shoulderMinTerrainClearance: shoulder.minTerrainClearance,
     finite: [...road.positions,...shoulder.positions].every(Number.isFinite)
   };
   if (!diagnostics.finite) throw new Error("generated geometry contains non-finite coordinates");
-  return { road, shoulder, stations, diagnostics, selfIntersections };
+  return { road, shoulder, stations, diagnostics, selfIntersections, offsetIntersections };
 }
 
 export function toThreeGeometry(THREE, ribbon) {
