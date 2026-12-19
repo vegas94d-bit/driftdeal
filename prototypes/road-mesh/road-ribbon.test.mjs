@@ -55,3 +55,22 @@ test("follows terrain cross-slope and reports positive clearance",()=>{
   assert.ok(r.diagnostics.roadMinTerrainClearance>0);
   assert.ok(r.diagnostics.shoulderMinTerrainClearance>0);
 });
+
+test("estimates curvature radius for a circular route",()=>{
+  const radius=50;
+  const circle={
+    getPointAt(u){const a=u*Math.PI*2;return {x:Math.cos(a)*radius,y:5,z:Math.sin(a)*radius};},
+    getTangentAt(u){const a=u*Math.PI*2;return {x:-Math.sin(a),y:0,z:Math.cos(a)};}
+  };
+  const r=buildRoadRibbon({curve:circle,sampleHeight:()=>0,segments:240,roadWidth:10,shoulderWidth:16});
+  assert.ok(Math.abs(r.diagnostics.minEstimatedRadius-radius)<1.5);
+  assert.ok(r.diagnostics.routeLength>300);
+});
+
+test("rejects non-finite terrain samples and invalid width profiles",()=>{
+  assert.throws(()=>buildRoadRibbon({curve:straightCurve(),sampleHeight:()=>NaN,segments:3}),/non-finite center elevation/);
+  assert.throws(()=>buildRoadRibbon({
+    curve:straightCurve(),sampleHeight:()=>0,segments:3,
+    roadWidthAt:u=>u===0.5?0:10,shoulderWidth:16
+  }),/width profiles/);
+});
