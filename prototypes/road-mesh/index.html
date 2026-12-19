@@ -441,8 +441,7 @@ try {
       demSampler=sampler;
       buildTerrain();
       if(importedLocalRoute) rebuildImportedRoute(); else rebuildRoad();
-      if(importedLocalRoute && currentRibbons) buildGradedTerrain();
-      $('routeStatus').textContent='DEM загружен: '+parsed.width+' × '+parsed.height+' узлов; шаг '+parsed.spacingX+' × '+parsed.spacingZ+' м. '+$('routeStatus').dataset.profile+'. За пределами DEM экстраполяция запрещена.';
+      $('routeStatus').textContent='DEM загружен: '+parsed.width+' × '+parsed.height+' узлов; шаг '+parsed.spacingX+' × '+parsed.spacingZ+' м. '+$('routeStatus').dataset.profile+'. '+($('routeStatus').dataset.grading||'').replaceAll('·',';')+'. За пределами DEM экстраполяция запрещена.';
     } catch(error) {
       $('routeStatus').textContent='Ошибка DEM: '+(error?.message||String(error));
     }
