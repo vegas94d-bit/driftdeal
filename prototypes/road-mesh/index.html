@@ -156,6 +156,8 @@ try {
   }
 
 
+  const terrainGroup = new THREE.Group();
+  scene.add(terrainGroup);
   buildTerrain();
   let route = makeTestCenterline();
 
@@ -275,9 +277,13 @@ try {
     const file=event.target.files?.[0];
     if(!file) return;
     try {
+      if(!importedLocalRoute) throw new Error('Сначала загрузите GPX, чтобы DEM и маршрут использовали одно начало координат.');
       const parsed=JSON.parse(await file.text());
       const sampler=createGridHeightSampler(parsed,{outside:'clamp'});
       if(!Number.isFinite(parsed.originX)||!Number.isFinite(parsed.originZ)) throw new Error('DEM должен содержать originX и originZ');
+      const maxX=parsed.originX+(parsed.width-1)*parsed.spacingX;
+      const maxZ=parsed.originZ+(parsed.height-1)*parsed.spacingZ;
+      if(importedLocalRoute.some(p=>p.x<parsed.originX||p.x>maxX||p.z<parsed.originZ||p.z>maxZ)) throw new Error('DEM не покрывает весь GPX-маршрут. Нужна карта с тем же origin и полным охватом трассы.');
       demData=parsed;
       demSampler=sampler;
       buildTerrain();
