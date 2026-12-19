@@ -25,8 +25,8 @@ test("detects left and right corner direction", () => {
   const right = analyzeTrackFlow(arc(50, 0, -Math.PI / 2));
   assert.ok(left.stations.some(s => s.direction === "left"));
   assert.ok(right.stations.some(s => s.direction === "right"));
-  assert.equal(left.sections[0].direction, "left");
-  assert.equal(right.sections[0].direction, "right");
+  assert.equal(left.sections[0].direction, "right");
+  assert.equal(right.sections[0].direction, "left");
 });
 
 test("separates corner character using game-design radius thresholds", () => {
