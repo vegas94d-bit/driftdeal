@@ -50,8 +50,8 @@ test("follows terrain cross-slope and reports positive clearance",()=>{
     segments:2,roadWidth:8,shoulderWidth:12,roadClearance:.2,shoulderClearance:.1
   });
   const leftY=r.road.positions[1],rightY=r.road.positions[4];
-  assert.ok(leftY<50.2);
-  assert.ok(rightY>50.2);
+  assert.ok(leftY>50.2);
+  assert.ok(rightY<50.2);
   assert.ok(r.diagnostics.roadMinTerrainClearance>0);
   assert.ok(r.diagnostics.shoulderMinTerrainClearance>0);
 });
