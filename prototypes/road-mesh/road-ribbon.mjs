@@ -75,7 +75,7 @@ export function buildRoadRibbon({
     if(Math.abs(denominator)<1e-9) return null;
     const t=((c.x-a.x)*(d.z-c.z)-(c.z-a.z)*(d.x-c.x))/denominator;
     const u=((c.x-a.x)*(b.z-a.z)-(c.z-a.z)*(b.x-a.x))/denominator;
-    if(t<=1e-5||t>=1-1e-5||u<=1e-5||u>=1-1e-5) return null;
+    if(t < -1e-5 || t > 1+1e-5 || u < -1e-5 || u > 1+1e-5) return null;
     return {x:a.x+t*(b.x-a.x),z:a.z+t*(b.z-a.z)};
   }
   const selfIntersections=[];
