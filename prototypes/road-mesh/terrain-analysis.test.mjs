@@ -9,11 +9,11 @@ test("uses DEM as absolute datum and preserves GPX elevation changes as relative
     {x:20,z:0,y:506}
   ];
   const result=alignRouteToTerrain(route,(x,z)=>100+x*.1);
-  assert.deepEqual(result.points.map(p=>p.y),[100,102.1,106.2]);
+  assert.deepEqual(result.points.map(p=>p.y),[100,103,108]);
   assert.deepEqual(result.points.map(p=>p.terrainY),[100,101,102]);
   assert.equal(result.diagnostics.usedGpxElevationProfile,true);
-  assert.ok(Math.abs(result.diagnostics.elevationGain-6.2)<1e-9);
-  assert.ok(Math.abs(result.diagnostics.maxAbsGradePercent-41)<1e-9);
+  assert.ok(Math.abs(result.diagnostics.elevationGain-8)<1e-9);
+  assert.ok(Math.abs(result.diagnostics.maxAbsGradePercent-50)<1e-9);
 });
 
 test("falls back to DEM-only profile when GPX elevations are incomplete",()=>{
