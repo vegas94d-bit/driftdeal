@@ -1,0 +1,55 @@
+# Big Akhun — playable segment candidate 01
+
+Status: **selected for isolated gameplay blockout; not yet playtested**  
+Date: 2026-12-19
+
+## Source and provenance
+
+The candidate route is derived from the community-published quäldich.de GPX ascent from Sochi. The source route is not represented as an official Streetcar Special course, surveyed road centerline or production-cleared asset.
+
+- Source page: https://www.quaeldich.de/paesse/achun/befahrungen/suedwestauffahrt-von-sotschi/
+- GPX source: https://www.quaeldich.de/qdtp/anfahrten/78246_8602.gpx
+- Recovered build artifact: GitHub Actions run 49709919002, artifact `ahun-3d-road-blockout`, SHA-256 `e4bd128229d2c79ec56d3654101e81bbb65aa3150c5e7eacfbd38b4cda7c54d5`.
+- Candidate route: 454 source points, approximately 10.2 km.
+
+The GPX and DEM are reference inputs. Keep their source representation immutable. Confirm source terms and compare against current road mapping before redistributing source-derived geometry.
+
+## Selected section
+
+- Core chainage: **5,550–6,450 m** on the candidate reference route.
+- Core length: **900 m**.
+- Include a separate approach/run-in and exit/run-out when packaging the playable level; do not silently include them in the 900 m core.
+- The curvature scan found seven distinct corner runs in the core, with alternating turn character and one short same-direction continuation. Indicative median radii by run were approximately 78, 97, 54, 43, 67, 91 and 125 m.
+- Smoothed GPX elevation profile: approximately 52 m net rise across the core; 95th-percentile absolute grade approximately 9.4%, with a local maximum around 10.8%.
+
+The curvature scan used a resampled 5 m line, local smoothing and a 140 m curvature threshold. Elevation statistics used a broad 105 m smoothing window to suppress obvious GPX altitude noise. These are selection metrics, not final road engineering values. A 30 m global DTM cannot validate road-edge crossfall or metre-scale terrain clearance.
+
+## Why this section
+
+This section offers enough length to build a compact driving rhythm: approach, several medium/technical corners, direction changes and short recovery gaps. It is a better first playable candidate than attempting to turn the full 10 km reference route into a level at once.
+
+The tightest detected turn run has an indicative radius around 43 m. Treat it as a tuning target, not a hard constraint: test whether the Laurel C33 can initiate, hold and exit a drift without an artificial speed trap. If not, open the radius or widen the outside edge in the gameplay layer.
+
+## First-pass gameplay targets
+
+These are blockout targets to validate in the viewer, not measured road dimensions:
+
+- Preserve the recognizable route silhouette and sequence where they help place identity.
+- Use the reference road width as a starting point only; test a playable width around 7.5–8.5 m, with local widening at the tightest transitions if required.
+- Do not apply a blanket lateral shift. Adjust individual corners only after viewing the line and sightline from the driving camera.
+- Keep elevation changes smooth; avoid using noisy GPX samples as literal road grade.
+- Create shoulders/run-off and a small staging/pull-off only where terrain and sightlines make them useful. These are level-design features, not claims about existing roadside facilities.
+- Prioritize readable corner entry, drift initiation space, exit recovery and continuous flow over exact GPS reproduction.
+
+## Implementation
+
+`prototypes/road-mesh/segment-package.mjs` now extracts a chainage-bounded route segment in a local metric frame, resamples it at a maximum spacing, includes exact endpoints and retains source chainage/index provenance. `buildGameplaySegment` applies existing non-destructive gameplay edits in segment-local distance and returns flow analysis plus edit diagnostics.
+
+The module is independent of the GPX source format. Projection/import remains the responsibility of the existing route importer. No source route coordinates or third-party GPX data are committed in this change.
+
+## Not yet verified
+
+- No browser viewer or in-car camera playtest has been run.
+- No claim is made that this is the Streetcar Special layout.
+- No final radius, road width, banking, collision or terrain grading has been approved.
+- No viewer or production game integration is included in this stage.
