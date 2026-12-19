@@ -38,6 +38,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { buildRoadRibbon, toThreeGeometry } from './road-ribbon.mjs';
 
 const errorBox = document.getElementById('error');
 try {
@@ -131,60 +132,38 @@ try {
     return new THREE.CatmullRomCurve3(coords, false, 'centripetal', 0.35);
   }
 
-  function makeRibbon(curve, options) {
-    const { segments = 700, width = 12, bankScale = 1, lift = 0.08 } = options;
-    const positions = [], uvs = [], indices = [];
-    const leftEdge = [], rightEdge = [];
-    let previousNormal = new THREE.Vector3(1,0,0);
-    for (let i = 0; i <= segments; i++) {
-      const u = i / segments;
-      const p = curve.getPointAt(u);
-      const tangent = curve.getTangentAt(u).normalize();
-      const horizontal = new THREE.Vector3(tangent.z, 0, -tangent.x).normalize();
-      if (horizontal.dot(previousNormal) < 0) horizontal.negate();
-      previousNormal.copy(horizontal);
-
-      const before = curve.getTangentAt(Math.max(0, u - 0.002)).normalize();
-      const after = curve.getTangentAt(Math.min(1, u + 0.002)).normalize();
-      const signedTurn = before.x * after.z - before.z * after.x;
-      const bank = THREE.MathUtils.clamp(-signedTurn * 2.2 * bankScale, -0.13, 0.13);
-      const localWidth = width * (1 + 0.025 * Math.sin(u * Math.PI * 8));
-      const half = localWidth * 0.5;
-      const left = p.clone().addScaledVector(horizontal, half);
-      const right = p.clone().addScaledVector(horizontal, -half);
-      // Sample terrain independently at both edges so the ribbon follows cross-slope.
-      left.y = terrainHeight(left.x, left.z) + bank * half + lift;
-      right.y = terrainHeight(right.x, right.z) - bank * half + lift;
-      leftEdge.push(left.clone());
-      rightEdge.push(right.clone());
-      positions.push(left.x,left.y,left.z, right.x,right.y,right.z);
-      uvs.push(0,u*18, 1,u*18);
-      if (i < segments) {
-        const a = i*2, b = a+1, c = a+2, d = a+3;
-        indices.push(a,b,c, b,d,c);
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs,2));
-    g.setIndex(indices);
-    g.computeVertexNormals();
-    return { geometry:g, leftEdge, rightEdge };
-  }
 
   buildTerrain();
   const route = makeTestCenterline();
 
-  // Shoulder strip first; the asphalt is a narrower independent surface above it.
-  const shoulder = makeRibbon(route, { segments: 700, width: 18, bankScale: 1, lift: 0.14 });
-  const shoulderMesh = new THREE.Mesh(shoulder.geometry, new THREE.MeshStandardMaterial({
+  // Engine-agnostic generator creates both layers from one shared set of stations.
+  const ribbons = buildRoadRibbon({
+    curve: route,
+    sampleHeight: terrainHeight,
+    segments: 700,
+    roadWidth: 12,
+    shoulderWidth: 18,
+    clearance: 0.18,
+    bankAt: (u) => {
+      const eps = 0.002;
+      const before = route.getTangentAt(Math.max(0, u - eps)).normalize();
+      const after = route.getTangentAt(Math.min(1, u + eps)).normalize();
+      const angle = Math.atan2(before.x * after.z - before.z * after.x,
+                               before.x * after.x + before.z * after.z);
+      const distance = route.getPointAt(Math.min(1, u + eps))
+        .distanceTo(route.getPointAt(Math.max(0, u - eps)));
+      const curvature = distance > 1e-5 ? angle / distance : 0;
+      return -Math.atan(curvature * 14);
+    }
+  });
+
+  const shoulderMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.shoulder), new THREE.MeshStandardMaterial({
     color: 0x898675, roughness: 1, side: THREE.DoubleSide
   }));
   shoulderMesh.receiveShadow = true;
   scene.add(shoulderMesh);
 
-  const asphalt = makeRibbon(route, { segments: 700, width: 12, bankScale: 1, lift: 0.22 });
-  const roadMesh = new THREE.Mesh(asphalt.geometry, new THREE.MeshStandardMaterial({
+  const roadMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.road), new THREE.MeshStandardMaterial({
     color: 0x353b3b, roughness: 0.96, metalness: 0.02, side: THREE.DoubleSide
   }));
   roadMesh.receiveShadow = true;
@@ -192,7 +171,7 @@ try {
   scene.add(roadMesh);
 
   // Fine edge guides make the road width and continuity easy to inspect.
-  for (const edge of [asphalt.leftEdge, asphalt.rightEdge]) {
+  for (const edge of [ribbons.road.leftEdge, ribbons.road.rightEdge]) {
     const lineGeometry = new THREE.BufferGeometry().setFromPoints(edge);
     const line = new THREE.Line(lineGeometry, new THREE.LineBasicMaterial({ color: 0xc6bda1, transparent: true, opacity: 0.72 }));
     scene.add(line);
