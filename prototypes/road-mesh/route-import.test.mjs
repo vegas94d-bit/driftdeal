@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {parseGpx,projectGpxToLocal,resamplePolyline,createGridHeightSampler,validateLocalRoute} from "./route-import.mjs";
+import {parseGpx,parseGeoJsonRoute,projectGpxToLocal,resamplePolyline,createGridHeightSampler,validateLocalRoute} from "./route-import.mjs";
 
 test("parses GPX track points and optional elevation",()=>{
   const xml='<gpx><trk><trkseg><trkpt lat="43.55" lon="39.78"><ele>120.5</ele></trkpt><trkpt lat="43.551" lon="39.781"></trkpt></trkseg></trk></gpx>';
@@ -42,4 +42,31 @@ test("rejects invalid projection coordinates and infinite resampling spacing",()
   assert.throws(()=>projectGpxToLocal([{lat:NaN,lon:0},{lat:0,lon:1}]),/invalid latitude\/longitude/);
   assert.throws(()=>resamplePolyline([{x:0,z:0},{x:1,z:0}],Infinity),/finite and positive/);
   assert.throws(()=>resamplePolyline([{x:0,z:0},{x:NaN,z:1}],1),/invalid coordinates/);
+});
+
+test("parses a GeoJSON LineString into geographic route points",()=>{
+  const points=parseGeoJsonRoute({type:"LineString",coordinates:[[39.8,43.5,120],[39.801,43.501,122]]});
+  assert.equal(points.length,2);
+  assert.equal(points[0].lon,39.8);
+  assert.equal(points[1].lat,43.501);
+  assert.equal(points[1].elevation,122);
+});
+
+test("joins connected GeoJSON fragments even when one fragment is reversed",()=>{
+  const route=parseGeoJsonRoute({
+    type:"FeatureCollection",
+    features:[
+      {type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[[39.8,43.5],[39.801,43.501]]}},
+      {type:"Feature",properties:{},geometry:{type:"LineString",coordinates:[[39.802,43.502],[39.801,43.501]]}}
+    ]
+  });
+  assert.equal(route.length,3);
+  assert.equal(route[2].lon,39.802);
+});
+
+test("rejects disconnected GeoJSON road fragments",()=>{
+  assert.throws(()=>parseGeoJsonRoute({type:"MultiLineString",coordinates:[
+    [[39.8,43.5],[39.801,43.501]],
+    [[39.9,43.6],[39.901,43.601]]
+  ]}),/disconnected route fragments/);
 });
