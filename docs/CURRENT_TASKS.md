@@ -229,7 +229,7 @@
 - [ ] Подключить terrain mesh builder к viewer и DEM loader после снятия ограничения на `index.html`.
 - [x] Добавить unit tests.
 - [x] Добавить GitHub Actions workflow для Node.js 22.
-- [x] Подтвердить зелёный запуск workflow: Node.js 22; run #169 — 41/41, включая 7 тестов terrain mesh builder.
+- [x] Подтвердить зелёный запуск workflow: Node.js 22; run #184 — 49/49, включая 7 тестов terrain mesh builder и 8 тестов gameplay route layer.
 - [ ] Проверить запуск `prototypes/road-mesh/index.html` в актуальном браузере.
 - [x] Исправить winding дорожной сетки: треугольники и нормали направлены вверх; добавить регрессионный тест.
 - [ ] Проверить непрерывность сетки, отсутствие разрывов и z-fighting в браузере на нескольких типах поворотов. Геометрические пересечения offset-границ теперь диагностируются автоматически.
