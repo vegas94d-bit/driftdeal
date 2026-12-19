@@ -70,7 +70,8 @@ export function createGridHeightSampler(dem,{outside="clamp"}={}) {
     throw new TypeError("DEM width and height must be integers >= 2");
   if(!Array.isArray(dem.values)&&!ArrayBuffer.isView(dem.values)) throw new TypeError("DEM values must be an array or typed array");
   if(dem.values.length!==dem.width*dem.height) throw new RangeError("DEM values length does not match dimensions");
-  if(!(dem.spacingX>0)||!(dem.spacingZ>0)) throw new RangeError("DEM spacing must be positive");
+  if(!Number.isFinite(dem.originX)||!Number.isFinite(dem.originZ)) throw new RangeError("DEM origin must be finite");
+  if(!Number.isFinite(dem.spacingX)||!Number.isFinite(dem.spacingZ)||!(dem.spacingX>0)||!(dem.spacingZ>0)) throw new RangeError("DEM spacing must be finite and positive");
   if(outside!=="clamp"&&outside!=="throw") throw new RangeError("outside must be clamp or throw");
 
   return (x,z)=>{
