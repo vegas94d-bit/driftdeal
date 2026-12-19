@@ -30,3 +30,14 @@ test("terrain group is initialized before its first build and DEM coverage is ch
   assert.ok(html.includes("geojson|json"),"viewer must detect GeoJSON file extensions");
   assert.ok(html.includes("if(!demData) buildTerrain()"),"synthetic terrain should expand to imported route bounds");
 });
+
+test("viewer can extract and display an isolated chainage-bounded gameplay segment",()=>{
+  assert.ok(html.includes("./segment-package.mjs"),"viewer must use the tested segment package");
+  for(const id of ["segmentFrom","segmentTo","applySegment","showFullRoute","segmentStatus"])
+    assert.ok(html.includes('id="'+id+'"'),"missing gameplay segment control "+id);
+  assert.ok(html.includes("buildGameplaySegment(alignedRoutePoints,{from,to,spacing:4})"),
+    "segment view must use chainage extraction and fixed resampling");
+  assert.ok(html.includes("showGameplaySegment();"),"imported routes must open the selected playable segment");
+  assert.ok(html.includes("Исходный маршрут не изменён"),"viewer must expose source-preservation status");
+  assert.ok(html.includes("function showWholeRoute()"),"viewer must retain a whole-route inspection mode");
+});
