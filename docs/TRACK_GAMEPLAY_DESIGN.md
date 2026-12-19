@@ -77,4 +77,6 @@ The Nissan Laurel C33 is the first scale and handling reference. Road width, cor
 
 Implemented and unit-tested: geometric flow analysis, non-destructive distance-bounded gameplay edits, and optional smoothstep transition envelopes with per-metre change diagnostics.
 
-Implemented in the isolated prototype: chainage-bounded segment extraction/resampling with exact endpoints, source station provenance, segment-local gameplay edits and flow analysis. Eight new unit tests cover extraction, interpolation, provenance, short segments, non-mutation and validation.\n\nNot yet implemented: terrain-aware visibility, pull-off/staging placement, road-edge hazard scoring, spline smoothing after edits, viewer integration and browser playtesting. The first 900 m Akhun candidate is documented in docs/AKHUN_PLAYABLE_SEGMENT_01.md, but remains unplaytested. The viewer and production game remain unchanged in this milestone.
+Implemented in the isolated prototype: chainage-bounded segment extraction/resampling with exact endpoints, source station provenance, segment-local gameplay edits and flow analysis. Eight new unit tests cover extraction, interpolation, provenance, short segments, non-mutation and validation.
+
+Not yet implemented: terrain-aware visibility, pull-off/staging placement, road-edge hazard scoring, spline smoothing after edits, viewer integration and browser playtesting. The first 900 m Akhun candidate is documented in docs/AKHUN_PLAYABLE_SEGMENT_01.md, but remains unplaytested. The viewer and production game remain unchanged in this milestone.
