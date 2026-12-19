@@ -37,7 +37,9 @@ The first version reports signed turn direction, radius, grade and contiguous co
 
 ## Gameplay edit layer
 
-The gameplay edit function copies the reference route and applies ordered distance-range edits. Each edit can include `blendIn` and `blendOut` distances; smoothstep envelopes fade its influence in/out around the full-strength `[from,to]` interval. This prevents a hard lateral/height/width step at the edit boundaries. Overlapping lateral/elevation offsets add; width edits blend in order, so later edits can deliberately override earlier ones. Diagnostics report maximum per-metre changes for lateral offset, elevation offset and width. Without blend distances, the default remains a hard-edged edit for backward compatibility.\n\nSupported edit values:
+The gameplay edit function copies the reference route and applies ordered distance-range edits. Each edit can include `blendIn` and `blendOut` distances; smoothstep envelopes fade its influence in/out around the full-strength `[from,to]` interval. This prevents a hard lateral/height/width step at the edit boundaries. Overlapping lateral/elevation offsets add; width edits blend in order, so later edits can deliberately override earlier ones. Diagnostics report maximum per-metre changes for lateral offset, elevation offset and width. Without blend distances, the default remains a hard-edged edit for backward compatibility.
+
+Supported edit values:
 
 - `lateralOffset`: shift the playable centerline sideways in the local road-normal direction;
 - `elevationOffset`: raise/lower the playable route profile;
