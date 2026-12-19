@@ -1,0 +1,39 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {parseGpx,projectGpxToLocal,resamplePolyline,createGridHeightSampler,validateLocalRoute} from "./route-import.mjs";
+
+test("parses GPX track points and optional elevation",()=>{
+  const xml='<gpx><trk><trkseg><trkpt lat="43.55" lon="39.78"><ele>120.5</ele></trkpt><trkpt lat="43.551" lon="39.781"></trkpt></trkseg></trk></gpx>';
+  const p=parseGpx(xml);
+  assert.equal(p.length,2);
+  assert.equal(p[0].elevation,120.5);
+  assert.equal(p[1].elevation,null);
+});
+
+test("projects geographic points to a local metric frame",()=>{
+  const p=projectGpxToLocal([{lat:0,lon:0,elevation:10},{lat:0,lon:.001,elevation:12}]);
+  assert.ok(p[1].x>110);
+  assert.ok(Math.abs(p[1].z)<1e-8);
+  assert.equal(p[1].y,12);
+});
+
+test("resamples route at near-uniform distances and interpolates elevation",()=>{
+  const p=resamplePolyline([{x:0,z:0,y:0},{x:10,z:0,y:10}],3);
+  assert.equal(p.length,5);
+  assert.equal(p[2].x,5);
+  assert.equal(p[2].y,5);
+  assert.ok(Math.abs(p[4].distance-10)<1e-9);
+});
+
+test("bilinearly samples a regular DEM",()=>{
+  const sample=createGridHeightSampler({width:2,height:2,originX:0,originZ:0,spacingX:10,spacingZ:10,values:[0,10,20,30]});
+  assert.equal(sample(0,0),0);
+  assert.equal(sample(10,10),30);
+  assert.equal(sample(5,5),15);
+  assert.throws(()=>createGridHeightSampler({width:2,height:2,originX:0,originZ:0,spacingX:10,spacingZ:10,values:[0,1,2,3]},{outside:"throw"})(-1,0),/outside DEM/);
+});
+
+test("validates local route shape",()=>{
+  assert.deepEqual(validateLocalRoute([{x:0,z:0,y:2},{x:1,z:0,y:null}]),{pointCount:2});
+  assert.throws(()=>validateLocalRoute([{x:0,z:0},{x:NaN,z:1}]),/invalid x\/z/);
+});
