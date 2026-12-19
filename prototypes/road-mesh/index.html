@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Driftdeal — 3D road surface prototype</title>
+<style>
+  :root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+  *{box-sizing:border-box}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101615;color:#e8ece8}
+  canvas{display:block;width:100%;height:100%}
+  .hud{position:fixed;left:20px;top:18px;max-width:min(440px,calc(100vw - 40px));padding:14px 16px;background:rgba(9,15,14,.82);border:1px solid rgba(220,235,220,.13);border-radius:12px;backdrop-filter:blur(12px);pointer-events:none}
+  .eyebrow{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#b9c5b9}
+  h1{font-size:17px;font-weight:650;margin:5px 0 7px}
+  p{font-size:12px;line-height:1.5;color:#aab7ad;margin:0}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:11px;font-size:10px;color:#c4cec5}
+  .key{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+  .note{position:fixed;right:18px;bottom:16px;padding:8px 11px;background:rgba(9,15,14,.72);border:1px solid rgba(220,235,220,.1);border-radius:8px;color:#aab7ad;font-size:11px}
+  .error{position:fixed;inset:auto 16px 58px 16px;padding:12px;background:#401d1b;color:#ffe1dc;border-radius:8px;display:none}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div class="hud">
+  <div class="eyebrow">DRIFTDEAL · GEOMETRY LAB · DD-01</div>
+  <h1>Дорожное полотно отдельным слоем</h1>
+  <p>Тестовая синтетическая трасса. Сетка дороги строится по сплайну и лежит поверх отдельной сетки рельефа. Это проверка способа построения, не геометрия Большого Ахуна.</p>
+  <div class="legend">
+    <span><i class="key" style="background:#424846"></i>асфальт</span>
+    <span><i class="key" style="background:#8c8875"></i>обочина</span>
+    <span><i class="key" style="background:#52634f"></i>рельеф</span>
+  </div>
+</div>
+<div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
+<div class="error" id="error"></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const errorBox = document.getElementById('error');
+try {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x9aa59a);
+  scene.fog = new THREE.Fog(0x9aa59a, 900, 2600);
+
+  const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 5000);
+  camera.position.set(520, 430, 690);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  document.body.appendChild(renderer.domElement);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 40, 0);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.maxPolarAngle = Math.PI * 0.48;
+  controls.minDistance = 90;
+  controls.maxDistance = 1800;
+
+  scene.add(new THREE.HemisphereLight(0xdce7df, 0x4c5548, 2.0));
+  const sun = new THREE.DirectionalLight(0xffefd7, 2.4);
+  sun.position.set(-360, 700, 260);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -900;
+  sun.shadow.camera.right = 900;
+  sun.shadow.camera.top = 900;
+  sun.shadow.camera.bottom = -900;
+  scene.add(sun);
+
+  // Deterministic terrain used only to validate the road/terrain layering.
+  function terrainHeight(x, z) {
+    const ridgeA = 68 * Math.exp(-Math.pow((x + 270) / 280, 2)) * Math.exp(-Math.pow((z - 40) / 700, 2));
+    const ridgeB = 52 * Math.exp(-Math.pow((x - 360) / 360, 2)) * Math.exp(-Math.pow((z + 220) / 520, 2));
+    const broad = 24 * Math.sin(x * 0.0024 + z * 0.0011) + 17 * Math.cos(z * 0.0031 - x * 0.0014);
+    const detail = 5 * Math.sin(x * 0.013) * Math.cos(z * 0.011);
+    return ridgeA + ridgeB + broad + detail;
+  }
+
+  function buildTerrain() {
+    const width = 1800, depth = 1500, nx = 180, nz = 150;
+    const positions = [], colors = [], indices = [];
+    const low = new THREE.Color(0x354637);
+    const mid = new THREE.Color(0x596a51);
+    const high = new THREE.Color(0x7c8068);
+    for (let iz = 0; iz <= nz; iz++) {
+      const z = -depth / 2 + depth * iz / nz;
+      for (let ix = 0; ix <= nx; ix++) {
+        const x = -width / 2 + width * ix / nx;
+        const y = terrainHeight(x, z);
+        positions.push(x, y, z);
+        const t = THREE.MathUtils.clamp((y + 10) / 145, 0, 1);
+        const c = t < 0.55 ? low.clone().lerp(mid, t / 0.55) : mid.clone().lerp(high, (t - 0.55) / 0.45);
+        colors.push(c.r, c.g, c.b);
+        if (ix < nx && iz < nz) {
+          const a = iz * (nx + 1) + ix;
+          const b = a + 1;
+          const c0 = a + nx + 1;
+          const d = c0 + 1;
+          indices.push(a, c0, b, b, c0, d);
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+    const mesh = new THREE.Mesh(g, m);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
+
+  function makeTestCenterline() {
+    // Deliberately synthetic: a sequence of linked bends and one hairpin.
+    const coords = [
+      [-610, 0, 510], [-470, 0, 420], [-330, 0, 300], [-210, 0, 130],
+      [-250, 0, -30], [-410, 0, -150], [-390, 0, -330], [-220, 0, -430],
+      [20, 0, -420], [240, 0, -300], [320, 0, -110], [190, 0, 40],
+      [10, 0, 130], [70, 0, 300], [260, 0, 430], [470, 0, 460],
+      [610, 0, 350]
+    ].map(([x,,z]) => new THREE.Vector3(x, terrainHeight(x,z) + 2.0, z));
+    return new THREE.CatmullRomCurve3(coords, false, 'centripetal', 0.35);
+  }
+
+  function makeRibbon(curve, options) {
+    const { segments = 700, width = 12, bankScale = 1, lift = 0.08 } = options;
+    const positions = [], uvs = [], indices = [];
+    const leftEdge = [], rightEdge = [];
+    let previousNormal = new THREE.Vector3(1,0,0);
+    for (let i = 0; i <= segments; i++) {
+      const u = i / segments;
+      const p = curve.getPointAt(u);
+      const tangent = curve.getTangentAt(u).normalize();
+      const horizontal = new THREE.Vector3(tangent.z, 0, -tangent.x).normalize();
+      if (horizontal.dot(previousNormal) < 0) horizontal.negate();
+      previousNormal.copy(horizontal);
+
+      const before = curve.getTangentAt(Math.max(0, u - 0.002)).normalize();
+      const after = curve.getTangentAt(Math.min(1, u + 0.002)).normalize();
+      const signedTurn = before.x * after.z - before.z * after.x;
+      const curvature = Math.abs(signedTurn) / Math.max(0.001, p.distanceTo(curve.getPointAt(Math.min(1, u + 0.002))) + 0.01);
+      const bank = THREE.MathUtils.clamp(-signedTurn * 2.2 * bankScale, -0.13, 0.13);
+      const localWidth = width * (1 + 0.025 * Math.sin(u * Math.PI * 8));
+      const half = localWidth * 0.5;
+      const left = p.clone().addScaledVector(horizontal, half);
+      const right = p.clone().addScaledVector(horizontal, -half);
+      left.y += bank * half + lift;
+      right.y -= bank * half + lift;
+      leftEdge.push(left.clone());
+      rightEdge.push(right.clone());
+      positions.push(left.x,left.y,left.z, right.x,right.y,right.z);
+      uvs.push(0,u*18, 1,u*18);
+      if (i < segments) {
+        const a = i*2, b = a+1, c = a+2, d = a+3;
+        indices.push(a,b,c, b,d,c);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs,2));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    return { geometry:g, leftEdge, rightEdge };
+  }
+
+  buildTerrain();
+  const route = makeTestCenterline();
+
+  // Shoulder strip first; the asphalt is a narrower independent surface above it.
+  const shoulder = makeRibbon(route, { segments: 700, width: 18, bankScale: 1, lift: 0.14 });
+  const shoulderMesh = new THREE.Mesh(shoulder.geometry, new THREE.MeshStandardMaterial({
+    color: 0x898675, roughness: 1, side: THREE.DoubleSide
+  }));
+  shoulderMesh.receiveShadow = true;
+  scene.add(shoulderMesh);
+
+  const asphalt = makeRibbon(route, { segments: 700, width: 12, bankScale: 1, lift: 0.22 });
+  const roadMesh = new THREE.Mesh(asphalt.geometry, new THREE.MeshStandardMaterial({
+    color: 0x353b3b, roughness: 0.96, metalness: 0.02, side: THREE.DoubleSide
+  }));
+  roadMesh.receiveShadow = true;
+  roadMesh.castShadow = true;
+  scene.add(roadMesh);
+
+  // Fine edge guides make the road width and continuity easy to inspect.
+  for (const edge of [asphalt.leftEdge, asphalt.rightEdge]) {
+    const lineGeometry = new THREE.BufferGeometry().setFromPoints(edge);
+    const line = new THREE.Line(lineGeometry, new THREE.LineBasicMaterial({ color: 0xc6bda1, transparent: true, opacity: 0.72 }));
+    scene.add(line);
+  }
+
+  function marker(u, color) {
+    const p = route.getPointAt(u);
+    const marker = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.2, 2.2, 16, 12),
+      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.12 })
+    );
+    marker.position.set(p.x, p.y + 9, p.z);
+    marker.castShadow = true;
+    scene.add(marker);
+  }
+  marker(0.015, 0xc94e3d);
+  marker(0.985, 0xe2d6ae);
+
+  const grid = new THREE.GridHelper(1800, 36, 0x89938a, 0x89938a);
+  grid.position.y = -4;
+  grid.material.transparent = true;
+  grid.material.opacity = 0.12;
+  scene.add(grid);
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+
+  function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene, camera);
+  }
+  animate();
+} catch (error) {
+  errorBox.style.display = 'block';
+  errorBox.textContent = 'Ошибка прототипа: ' + (error?.message || String(error));
+  console.error(error);
+}
+</script>
+</body>
+</html>
