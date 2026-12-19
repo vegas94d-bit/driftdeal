@@ -45,13 +45,13 @@
     <span><i class="key" style="background:#52634f"></i>рельеф</span>
   </div>
 </div>
-<div class="panel"><h2>Параметры геометрии</h2><div class="control"><label for="roadWidth">Ширина асфальта</label><output id="roadWidthValue">12 м</output><input id="roadWidth" type="range" min="6" max="18" step="0.5" value="12"></div><div class="control"><label for="shoulderWidth">Общая ширина основания</label><output id="shoulderWidthValue">18 м</output><input id="shoulderWidth" type="range" min="10" max="28" step="0.5" value="18"></div><div class="control"><label for="segments">Сегментация</label><output id="segmentsValue">700</output><input id="segments" type="range" min="150" max="1400" step="50" value="700"></div><div class="toggles"><button id="terrainToggle">Рельеф: вкл.</button><button id="shoulderToggle">Обочина: вкл.</button><button id="wireToggle">Сетка: выкл.</button><button id="topToggle">Вид сверху</button></div><button id="resetView">Сбросить камеру</button><button id="exportRoad">Экспорт геометрии JSON</button><label class="filepick">Загрузить GPX / GeoJSON<input id="gpxFile" type="file" accept=".gpx,.geojson,.json,application/gpx+xml,application/geo+json,application/json,application/xml,text/xml"></label><label class="filepick">Загрузить DEM JSON<input id="demFile" type="file" accept=".json,application/json"></label><div class="status" id="routeStatus">Сейчас используется синтетическая тестовая трасса. GPX импортируется как план маршрута; для точных высот нужен DEM.</div><div class="stats" id="stats">Расчёт геометрии…</div><div class="muted">Изменения применяются к тестовой трассе сразу.</div></div><div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
+<div class="panel"><h2>Параметры геометрии</h2><div class="control"><label for="roadWidth">Ширина асфальта</label><output id="roadWidthValue">12 м</output><input id="roadWidth" type="range" min="6" max="18" step="0.5" value="12"></div><div class="control"><label for="shoulderWidth">Общая ширина основания</label><output id="shoulderWidthValue">18 м</output><input id="shoulderWidth" type="range" min="10" max="28" step="0.5" value="18"></div><div class="control"><label for="segments">Сегментация</label><output id="segmentsValue">700</output><input id="segments" type="range" min="150" max="1400" step="50" value="700"></div><div class="toggles"><button id="terrainToggle">Рельеф: вкл.</button><button id="shoulderToggle">Обочина: вкл.</button><button id="wireToggle">Сетка: выкл.</button><button id="topToggle">Вид сверху</button></div><button id="resetView">Сбросить камеру</button><button id="exportRoad">Экспорт геометрии JSON</button><label class="filepick">Загрузить GPX / GeoJSON / OSM JSON<input id="gpxFile" type="file" accept=".gpx,.geojson,.json,application/gpx+xml,application/geo+json,application/json,application/xml,text/xml"></label><label class="filepick">Загрузить DEM JSON<input id="demFile" type="file" accept=".json,application/json"></label><div class="status" id="routeStatus">Сейчас используется синтетическая тестовая трасса. GPX импортируется как план маршрута; для точных высот нужен DEM.</div><div class="stats" id="stats">Расчёт геометрии…</div><div class="muted">Изменения применяются к тестовой трассе сразу.</div></div><div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
 <div class="error" id="error"></div>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildRoadRibbon, toThreeGeometry } from './road-ribbon.mjs';
-import { parseGpx, parseGeoJsonRoute, projectGpxToLocal, resamplePolyline, createGridHeightSampler } from './route-import.mjs';
+import { parseGpx, parseGeoJsonRoute, parseOverpassRoute, projectGpxToLocal, resamplePolyline, createGridHeightSampler } from './route-import.mjs';
 import { alignRouteToTerrain } from './terrain-analysis.mjs';
 
 const errorBox = document.getElementById('error');
@@ -319,14 +319,17 @@ try {
     if(!file) return;
     try {
       const raw=await file.text();
-      const isGeoJson=/\.(geojson|json)$/i.test(file.name);
-      const geographic=isGeoJson?parseGeoJsonRoute(JSON.parse(raw)):parseGpx(raw);
+      const isJson=/\.(geojson|json)$/i.test(file.name);
+      const parsed=isJson?JSON.parse(raw):null;
+      const isOverpass=Boolean(parsed&&Array.isArray(parsed.elements));
+      const isGeoJson=isJson&&!isOverpass;
+      const geographic=isOverpass?parseOverpassRoute(parsed):isGeoJson?parseGeoJsonRoute(parsed):parseGpx(raw);
       const candidate=resamplePolyline(projectGpxToLocal(geographic),4);
       if(demData) assertDemCoverage(candidate,demData);
       importedLocalRoute=candidate;
       if(!demData) buildTerrain();
       rebuildImportedRoute();
-      $('routeStatus').textContent=(isGeoJson?'GeoJSON/OSM':'GPX')+': '+geographic.length+' исходных точек; длина '+importedLocalRoute[importedLocalRoute.length-1].distance.toFixed(0)+' м. '+$('routeStatus').dataset.profile+'.';
+      $('routeStatus').textContent=(isOverpass?'OpenStreetMap/Overpass':isGeoJson?'GeoJSON':'GPX')+': '+geographic.length+' исходных точек; длина '+importedLocalRoute[importedLocalRoute.length-1].distance.toFixed(0)+' м. '+$('routeStatus').dataset.profile+'.';
     } catch(error) {
       $('routeStatus').textContent='Ошибка GPX: '+(error?.message||String(error));
     }
