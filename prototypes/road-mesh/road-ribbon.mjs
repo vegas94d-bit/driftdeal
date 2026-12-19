@@ -140,7 +140,8 @@ export function buildRoadRibbon({
         const x = s.x + s.sx * lateral, z = s.z + s.sz * lateral;
         const terrain = sampleHeight(x, z);
         if (!Number.isFinite(terrain)) throw new Error("sampleHeight returned non-finite edge elevation at station " + i);
-        const y = s.y + (terrain - s.terrainAtCenter) + Math.tan(s.bank) * lateral + clearance;
+        // The road cross-section is controlled only by its own bank profile, never by terrain slope.
+        const y = s.y + Math.tan(s.bank) * lateral + clearance;
         const gap = y - terrain;
         minTerrainClearance = Math.min(minTerrainClearance, gap);
         maxTerrainClearance = Math.max(maxTerrainClearance, gap);
