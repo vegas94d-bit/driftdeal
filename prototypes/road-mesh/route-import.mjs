@@ -26,7 +26,14 @@ export function parseGpx(xml) {
 
 export function projectGpxToLocal(points, origin = null) {
   if (!Array.isArray(points)||points.length<2) throw new TypeError("at least two geographic points are required");
+  for(let i=0;i<points.length;i++){
+    const p=points[i];
+    if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||Math.abs(p.lat)>90||Math.abs(p.lon)>180)
+      throw new Error("geographic point "+i+" has invalid latitude/longitude");
+  }
   const base = origin || {lat:points[0].lat,lon:points[0].lon};
+  if(!Number.isFinite(base.lat)||!Number.isFinite(base.lon)||Math.abs(base.lat)>90||Math.abs(base.lon)>180)
+    throw new Error("projection origin has invalid latitude/longitude");
   const cosLat = Math.cos(rad(base.lat));
   return points.map(p=>({
     x: EARTH_RADIUS_M * rad(p.lon-base.lon) * cosLat,
@@ -38,7 +45,12 @@ export function projectGpxToLocal(points, origin = null) {
 
 export function resamplePolyline(points, spacing = 3) {
   if (!Array.isArray(points)||points.length<2) throw new TypeError("at least two points are required");
-  if (!(spacing>0)) throw new RangeError("spacing must be positive");
+  if (!Number.isFinite(spacing)||!(spacing>0)) throw new RangeError("spacing must be finite and positive");
+  for(let i=0;i<points.length;i++){
+    const p=points[i];
+    if(!Number.isFinite(p.x)||!Number.isFinite(p.z)||(p.y!==null&&p.y!==undefined&&!Number.isFinite(p.y)))
+      throw new Error("route point "+i+" has invalid coordinates or elevation");
+  }
   const cumulative=[0];
   for(let i=1;i<points.length;i++){
     const d=Math.hypot(points[i].x-points[i-1].x,points[i].z-points[i-1].z);
