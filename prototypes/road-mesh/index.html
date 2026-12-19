@@ -16,7 +16,16 @@
   .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:11px;font-size:10px;color:#c4cec5}
   .key{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
   .note{position:fixed;right:18px;bottom:16px;padding:8px 11px;background:rgba(9,15,14,.72);border:1px solid rgba(220,235,220,.1);border-radius:8px;color:#aab7ad;font-size:11px}
-  .error{position:fixed;inset:auto 16px 58px 16px;padding:12px;background:#401d1b;color:#ffe1dc;border-radius:8px;display:none}
+  .error{position:fixed;inset:auto 16px 58px 16px;padding:12px;background:#401d1b;color:#ffe1dc;border-radius:8px;display:none;z-index:5}
+  .panel{position:fixed;right:18px;top:18px;width:250px;padding:13px 14px;background:rgba(9,15,14,.86);border:1px solid rgba(220,235,220,.13);border-radius:12px;backdrop-filter:blur(12px);font-size:11px}
+  .panel h2{font-size:12px;margin:0 0 10px;letter-spacing:.08em;text-transform:uppercase}
+  .control{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;margin:9px 0}
+  .control input[type=range]{grid-column:1/3;width:100%;accent-color:#b9c5b9}
+  .toggles{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}
+  button{background:#26322d;color:#e8ece8;border:1px solid #536159;border-radius:7px;padding:7px 9px;font:inherit;cursor:pointer}
+  button:hover{background:#35453d}
+  .stats{border-top:1px solid #455047;padding-top:9px;margin-top:10px;color:#c0cabe;line-height:1.6}
+  .muted{color:#91a096;font-size:10px}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}
@@ -33,7 +42,7 @@
     <span><i class="key" style="background:#52634f"></i>рельеф</span>
   </div>
 </div>
-<div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
+<div class="panel"><h2>Параметры геометрии</h2><div class="control"><label for="roadWidth">Ширина асфальта</label><output id="roadWidthValue">12 м</output><input id="roadWidth" type="range" min="6" max="18" step="0.5" value="12"></div><div class="control"><label for="shoulderWidth">Ширина обочины</label><output id="shoulderWidthValue">18 м</output><input id="shoulderWidth" type="range" min="10" max="28" step="0.5" value="18"></div><div class="control"><label for="segments">Сегментация</label><output id="segmentsValue">700</output><input id="segments" type="range" min="150" max="1400" step="50" value="700"></div><div class="toggles"><button id="terrainToggle">Рельеф: вкл.</button><button id="shoulderToggle">Обочина: вкл.</button><button id="wireToggle">Сетка: выкл.</button><button id="topToggle">Вид сверху</button></div><button id="resetView">Сбросить камеру</button><div class="stats" id="stats">Расчёт геометрии…</div><div class="muted">Изменения применяются к тестовой трассе сразу.</div></div><div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
 <div class="error" id="error"></div>
 <script type="module">
 import * as THREE from 'three';
@@ -47,7 +56,8 @@ try {
   scene.fog = new THREE.Fog(0x9aa59a, 900, 2600);
 
   const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 5000);
-  camera.position.set(520, 430, 690);
+  const defaultCamera = new THREE.Vector3(520, 430, 690);
+  camera.position.copy(defaultCamera);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -136,46 +146,88 @@ try {
   buildTerrain();
   const route = makeTestCenterline();
 
-  // Engine-agnostic generator creates both layers from one shared set of stations.
-  const ribbons = buildRoadRibbon({
-    curve: route,
-    sampleHeight: terrainHeight,
-    segments: 700,
-    roadWidth: 12,
-    shoulderWidth: 18,
-    clearance: 0.18,
-    bankAt: (u) => {
-      const eps = 0.002;
-      const before = route.getTangentAt(Math.max(0, u - eps)).normalize();
-      const after = route.getTangentAt(Math.min(1, u + eps)).normalize();
-      const angle = Math.atan2(before.x * after.z - before.z * after.x,
-                               before.x * after.x + before.z * after.z);
-      const distance = route.getPointAt(Math.min(1, u + eps))
-        .distanceTo(route.getPointAt(Math.max(0, u - eps)));
-      const curvature = distance > 1e-5 ? angle / distance : 0;
-      return -Math.atan(curvature * 14);
+  //   // Live geometry controls rebuild only the road layers; terrain and route remain stable.
+  const terrainMeshes = scene.children.filter(o => o.isMesh && o.geometry?.attributes?.color);
+  const roadGroup = new THREE.Group();
+  scene.add(roadGroup);
+  let roadMesh, shoulderMesh;
+  let wireframe = false;
+  const $ = id => document.getElementById(id);
+  const widthInput = $('roadWidth'), shoulderInput = $('shoulderWidth'), segmentsInput = $('segments');
+
+  function rebuildRoad() {
+    const roadWidth = Number(widthInput.value);
+    const shoulderWidth = Math.max(roadWidth, Number(shoulderInput.value));
+    if (shoulderWidth !== Number(shoulderInput.value)) shoulderInput.value = String(shoulderWidth);
+    const ribbons = buildRoadRibbon({
+      curve: route, sampleHeight: terrainHeight,
+      segments: Number(segmentsInput.value), roadWidth, shoulderWidth,
+      roadClearance: 0.24, shoulderClearance: 0.12,
+      bankAt: (u) => {
+        const eps = 0.002;
+        const before = route.getTangentAt(Math.max(0, u - eps)).normalize();
+        const after = route.getTangentAt(Math.min(1, u + eps)).normalize();
+        const angle = Math.atan2(before.x * after.z - before.z * after.x,
+                                 before.x * after.x + before.z * after.z);
+        const distance = route.getPointAt(Math.min(1, u + eps))
+          .distanceTo(route.getPointAt(Math.max(0, u - eps)));
+        const curvature = distance > 1e-5 ? angle / distance : 0;
+        return -Math.atan(curvature * 14);
+      }
+    });
+    roadGroup.clear();
+    shoulderMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.shoulder),
+      new THREE.MeshStandardMaterial({color:0x898675,roughness:1,side:THREE.DoubleSide,wireframe}));
+    roadMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.road),
+      new THREE.MeshStandardMaterial({color:0x353b3b,roughness:.96,metalness:.02,side:THREE.DoubleSide,wireframe}));
+    shoulderMesh.receiveShadow = roadMesh.receiveShadow = true;
+    roadMesh.castShadow = true;
+    roadGroup.add(shoulderMesh,roadMesh);
+    for (const edge of [ribbons.road.leftEdge,ribbons.road.rightEdge]) {
+      roadGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(edge),
+        new THREE.LineBasicMaterial({color:0xc6bda1,transparent:true,opacity:.72})));
     }
-  });
-
-  const shoulderMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.shoulder), new THREE.MeshStandardMaterial({
-    color: 0x898675, roughness: 1, side: THREE.DoubleSide
-  }));
-  shoulderMesh.receiveShadow = true;
-  scene.add(shoulderMesh);
-
-  const roadMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.road), new THREE.MeshStandardMaterial({
-    color: 0x353b3b, roughness: 0.96, metalness: 0.02, side: THREE.DoubleSide
-  }));
-  roadMesh.receiveShadow = true;
-  roadMesh.castShadow = true;
-  scene.add(roadMesh);
-
-  // Fine edge guides make the road width and continuity easy to inspect.
-  for (const edge of [ribbons.road.leftEdge, ribbons.road.rightEdge]) {
-    const lineGeometry = new THREE.BufferGeometry().setFromPoints(edge);
-    const line = new THREE.Line(lineGeometry, new THREE.LineBasicMaterial({ color: 0xc6bda1, transparent: true, opacity: 0.72 }));
-    scene.add(line);
+    $('roadWidthValue').textContent = roadWidth.toFixed(1)+' м';
+    $('shoulderWidthValue').textContent = shoulderWidth.toFixed(1)+' м';
+    $('segmentsValue').textContent = String(Number(segmentsInput.value));
+    const d = ribbons.diagnostics;
+    $('stats').innerHTML =
+      'Длина: <b>'+d.routeLength.toFixed(0)+' м</b><br>'+
+      'Сечений: <b>'+d.stationCount+'</b><br>'+
+      'Радиус min (оценка): <b>'+d.minEstimatedRadius.toFixed(1)+' м</b><br>'+
+      'Зазор асфальт/terrain: <b>'+d.roadMinTerrainClearance.toFixed(2)+' м</b><br>'+
+      'Зазор обочина/terrain: <b>'+d.shoulderMinTerrainClearance.toFixed(2)+' м</b><br>'+
+      'Ширина: <b>'+d.minRoadWidth.toFixed(1)+'–'+d.maxRoadWidth.toFixed(1)+' м</b><br>'+
+      'Вершин дорожного слоя: <b>'+d.roadVertexCount.toLocaleString('ru-RU')+'</b>';
   }
+  rebuildRoad();
+  widthInput.addEventListener('input',rebuildRoad);
+  shoulderInput.addEventListener('input',rebuildRoad);
+  segmentsInput.addEventListener('input',rebuildRoad);
+  $('terrainToggle').addEventListener('click',e=>{
+    const visible=terrainMeshes.some(m=>m.visible);
+    terrainMeshes.forEach(m=>m.visible=!visible);
+    e.currentTarget.textContent='Рельеф: '+(!visible?'вкл.':'выкл.');
+  });
+  $('shoulderToggle').addEventListener('click',e=>{
+    shoulderMesh.visible=!shoulderMesh.visible;
+    e.currentTarget.textContent='Обочина: '+(shoulderMesh.visible?'вкл.':'выкл.');
+  });
+  $('wireToggle').addEventListener('click',e=>{
+    wireframe=!wireframe;
+    [roadMesh,shoulderMesh].forEach(m=>m.material.wireframe=wireframe);
+    e.currentTarget.textContent='Сетка: '+(wireframe?'вкл.':'выкл.');
+  });
+  $('topToggle').addEventListener('click',()=>{
+    camera.position.set(0,1250,0.01);
+    controls.target.set(0,25,0);
+    controls.update();
+  });
+  $('resetView').addEventListener('click',()=>{
+    camera.position.copy(defaultCamera);
+    controls.target.set(0,40,0);
+    controls.update();
+  });
 
   function marker(u, color) {
     const p = route.getPointAt(u);
