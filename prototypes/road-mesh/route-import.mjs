@@ -86,6 +86,49 @@ export function parseGeoJsonRoute(input) {
   return route;
 }
 
+/**
+ * Parses an Overpass API JSON response containing OSM ways with `out geom`.
+ * Only highway ways are selected when highway-tagged ways are present.
+ * Fragments must form one unambiguous continuous chain; branches are rejected.
+ */
+export function parseOverpassRoute(input) {
+  if(!input||typeof input!=="object"||!Array.isArray(input.elements))
+    throw new TypeError("Overpass JSON must contain an elements array");
+  const elements=input.elements;
+  const nodes=new Map(elements.filter(e=>e?.type==="node"&&Number.isFinite(e.lat)&&Number.isFinite(e.lon))
+    .map(n=>[n.id,{lat:n.lat,lon:n.lon,elevation:null}]));
+  let ways=elements.filter(e=>e?.type==="way");
+  if(!ways.length) throw new Error("Overpass JSON contains no way elements");
+  const highwayWays=ways.filter(w=>typeof w.tags?.highway==="string");
+  if(highwayWays.length) ways=highwayWays;
+  const lines=ways.map(way=>{
+    let geometry=Array.isArray(way.geometry)
+      ? way.geometry.map(p=>({lat:Number(p.lat),lon:Number(p.lon),elevation:null}))
+      : Array.isArray(way.nodes) ? way.nodes.map(id=>nodes.get(id)) : null;
+    if(!geometry||geometry.length<2||geometry.some(p=>!p||!Number.isFinite(p.lat)||!Number.isFinite(p.lon)))
+      throw new Error("OSM way "+way.id+" has no complete geometry; request Overpass out geom or include its nodes");
+    return geometry.map(p=>geoJsonCoordinateToPoint([p.lon,p.lat]));
+  });
+  const same=(a,b)=>Math.abs(a.lon-b.lon)<1e-8&&Math.abs(a.lat-b.lat)<1e-8;
+  const route=lines.shift();
+  while(lines.length){
+    const matches=[];
+    for(let i=0;i<lines.length;i++){
+      const line=lines[i];
+      if(same(route[route.length-1],line[0])) matches.push({i,points:line.slice(1),side:"end"});
+      if(same(route[route.length-1],line[line.length-1])) matches.push({i,points:line.slice(0,-1).reverse(),side:"end"});
+      if(same(route[0],line[line.length-1])) matches.push({i,points:line.slice(0,-1),side:"start"});
+      if(same(route[0],line[0])) matches.push({i,points:line.slice(1).reverse(),side:"start"});
+    }
+    if(matches.length===0) throw new Error("Overpass data contains disconnected road ways; select one continuous road");
+    if(matches.length>1) throw new Error("Overpass road ways form a branch or ambiguous junction; export a single selected route");
+    const match=matches[0];
+    if(match.side==="end") route.push(...match.points); else route.unshift(...match.points);
+    lines.splice(match.i,1);
+  }
+  return route;
+}
+
 export function projectGpxToLocal(points, origin = null) {
   if (!Array.isArray(points)||points.length<2) throw new TypeError("at least two geographic points are required");
   for(let i=0;i<points.length;i++){
