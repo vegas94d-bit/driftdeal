@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {parseGpx,parseGeoJsonRoute,projectGpxToLocal,resamplePolyline,createGridHeightSampler,validateLocalRoute} from "./route-import.mjs";
+import {parseGpx,parseGeoJsonRoute,parseOverpassRoute,projectGpxToLocal,resamplePolyline,createGridHeightSampler,validateLocalRoute} from "./route-import.mjs";
 
 test("parses GPX track points and optional elevation",()=>{
   const xml='<gpx><trk><trkseg><trkpt lat="43.55" lon="39.78"><ele>120.5</ele></trkpt><trkpt lat="43.551" lon="39.781"></trkpt></trkseg></trk></gpx>';
@@ -69,4 +69,39 @@ test("rejects disconnected GeoJSON road fragments",()=>{
     [[39.8,43.5],[39.801,43.501]],
     [[39.9,43.6],[39.901,43.601]]
   ]}),/disconnected route fragments/);
+});
+
+
+test("parses Overpass ways with out geom and joins reversed road fragments",()=>{
+  const route=parseOverpassRoute({elements:[
+    {type:"way",id:10,tags:{highway:"secondary"},geometry:[{lat:43.5,lon:39.8},{lat:43.501,lon:39.801}]},
+    {type:"way",id:11,tags:{highway:"secondary"},geometry:[{lat:43.502,lon:39.802},{lat:43.501,lon:39.801}]},
+    {type:"way",id:12,tags:{building:"yes"},geometry:[{lat:43.6,lon:39.9},{lat:43.601,lon:39.901}]}
+  ]});
+  assert.equal(route.length,3);
+  assert.equal(route[2].lon,39.802);
+});
+
+test("reconstructs Overpass way geometry from node references",()=>{
+  const route=parseOverpassRoute({elements:[
+    {type:"node",id:1,lat:43.5,lon:39.8},
+    {type:"node",id:2,lat:43.501,lon:39.801},
+    {type:"node",id:3,lat:43.502,lon:39.802},
+    {type:"way",id:20,nodes:[1,2],tags:{highway:"tertiary"}},
+    {type:"way",id:21,nodes:[3,2],tags:{highway:"tertiary"}}
+  ]});
+  assert.equal(route.length,3);
+  assert.equal(route[2].lat,43.502);
+});
+
+test("rejects disconnected and branching Overpass road fragments",()=>{
+  assert.throws(()=>parseOverpassRoute({elements:[
+    {type:"way",id:1,geometry:[{lat:43.5,lon:39.8},{lat:43.501,lon:39.801}]},
+    {type:"way",id:2,geometry:[{lat:43.6,lon:39.9},{lat:43.601,lon:39.901}]}
+  ]}),/disconnected road ways/);
+  assert.throws(()=>parseOverpassRoute({elements:[
+    {type:"way",id:1,geometry:[{lat:43.5,lon:39.8},{lat:43.501,lon:39.801}]},
+    {type:"way",id:2,geometry:[{lat:43.501,lon:39.801},{lat:43.502,lon:39.802}]},
+    {type:"way",id:3,geometry:[{lat:43.501,lon:39.801},{lat:43.499,lon:39.799}]}
+  ]}),/branch or ambiguous junction/);
 });
