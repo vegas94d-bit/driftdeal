@@ -15,28 +15,34 @@ export function gradeTerrainCorridor({samples,stations,foundationHalfWidth=null,
   const flat=halfWidth+flatMargin;
   let maxCut=0,maxFill=0,changed=0,conflictCount=0,constrained=0;
   const graded=samples.map(sample=>{
-    const candidates=[];
-    for(let i=0;i<stations.length-1;i++){
-      const a=stations[i],b=stations[i+1],dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz;
-      if(len2<1e-10)continue;
-      const t=Math.max(0,Math.min(1,((sample.x-a.x)*dx+(sample.z-a.z)*dz)/len2));
-      const px=a.x+t*dx,pz=a.z+t*dz,ex=sample.x-px,ez=sample.z-pz;
-      const dist=Math.hypot(ex,ez);
-      if(dist>maxDistance)continue;
-      const tangentLength=Math.sqrt(len2),tx=dx/tangentLength,tz=dz/tangentLength;
-      const signedLateral=ex*tz-ez*tx;
-      const y=a.y+(b.y-a.y)*t;
-      const bank=(a.bank??0)+((b.bank??0)-(a.bank??0))*t;
-      candidates.push({segment:i,dist,signedLateral,surfaceY:y+Math.tan(bank)*signedLateral});
+    const stationDistances=stations.map(s=>Math.hypot(sample.x-s.x,sample.z-s.z));
+    const minima=[];
+    for(let i=0;i<stations.length;i++){
+      const d=stationDistances[i];
+      if(d>maxDistance)continue;
+      if(d<=(stationDistances[i-1]??Infinity)+1e-8&&d<=(stationDistances[i+1]??Infinity)+1e-8){
+        const segmentCandidates=[];
+        for(const j of [i-1,i]){
+          if(j<0||j>=stations.length-1)continue;
+          const a=stations[j],b=stations[j+1],dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz;
+          if(len2<1e-10)continue;
+          const t=Math.max(0,Math.min(1,((sample.x-a.x)*dx+(sample.z-a.z)*dz)/len2));
+          const px=a.x+t*dx,pz=a.z+t*dz,ex=sample.x-px,ez=sample.z-pz,dist=Math.hypot(ex,ez);
+          const tangentLength=Math.sqrt(len2),tx=dx/tangentLength,tz=dz/tangentLength,signedLateral=ex*tz-ez*tx;
+          const y=a.y+(b.y-a.y)*t,bank=(a.bank??0)+((b.bank??0)-(a.bank??0))*t;
+          segmentCandidates.push({segment:j,dist,signedLateral,surfaceY:y+Math.tan(bank)*signedLateral});
+        }
+        if(segmentCandidates.length){
+          segmentCandidates.sort((a,b)=>a.dist-b.dist);
+          const best=segmentCandidates[0];
+          if(!minima.length||Math.abs(minima[minima.length-1].station-i)>1)
+            minima.push({...best,station:i});
+        }
+      }
     }
-    if(!candidates.length)return {...sample,cut:0,fill:0,constrained:false};
-    candidates.sort((a,b)=>a.segment-b.segment);
-    const minima=candidates.filter((c,i,arr)=>c.dist<=(arr[i-1]?.dist??Infinity)+1e-8&&c.dist<=(arr[i+1]?.dist??Infinity)+1e-8);
-    const selected=[];
-    for(const c of minima)if(!selected.length||c.segment>selected[selected.length-1].segment+1)selected.push(c);
-    if(!selected.length)selected.push(candidates.reduce((a,b)=>a.dist<b.dist?a:b));
+    if(!minima.length)return {...sample,cut:0,fill:0,constrained:false};
     let lower=-Infinity,upper=Infinity;
-    for(const c of selected){
+    for(const c of minima){
       const outside=Math.max(0,c.dist-flat),base=c.surfaceY-roadDatumOffset;
       lower=Math.max(lower,base-outside*fillSlope);
       upper=Math.min(upper,base+outside*cutSlope);
@@ -47,7 +53,7 @@ export function gradeTerrainCorridor({samples,stations,foundationHalfWidth=null,
     maxCut=Math.max(maxCut,cut);maxFill=Math.max(maxFill,fill);
     if(cut>1e-8||fill>1e-8)changed++;
     constrained++;
-    return {...sample,y,cut,fill,constrained:true,nearestRoadLegCount:selected.length};
+    return {...sample,y,cut,fill,constrained:true,nearestRoadLegCount:minima.length};
   });
   return {samples:graded,diagnostics:{sampleCount:samples.length,constrainedSampleCount:constrained,changedSampleCount:changed,conflictCount,maxCut,maxFill,flatHalfWidth:flat,maxDistance}};
 }
