@@ -4,11 +4,11 @@
  * terrain slope from being added to the road profile a second time.
  * Incomplete GPX profiles fall back entirely to DEM.
  */
-export function alignRouteToTerrain(points, sampleTerrain, {maxRoadTerrainOffsetWarning=15, smoothWindow=3}={}) {
+export function alignRouteToTerrain(points, sampleTerrain, {maxRoadTerrainOffsetWarning=15, spikeThreshold=3}={}) {
   if(!Array.isArray(points)||points.length<2) throw new TypeError("route must contain at least two points");
   if(typeof sampleTerrain!=="function") throw new TypeError("sampleTerrain must be a function");
   if(!Number.isFinite(maxRoadTerrainOffsetWarning)||maxRoadTerrainOffsetWarning<0) throw new RangeError("maxRoadTerrainOffsetWarning must be non-negative");
-  if(!Number.isInteger(smoothWindow)||smoothWindow<1||smoothWindow%2===0) throw new RangeError("smoothWindow must be a positive odd integer");
+  if(!Number.isFinite(spikeThreshold)||spikeThreshold<0) throw new RangeError("spikeThreshold must be non-negative");
   for(let i=0;i<points.length;i++){
     if(!Number.isFinite(points[i].x)||!Number.isFinite(points[i].z)) throw new Error("route point "+i+" has invalid x/z");
     if(points[i].y!==null&&points[i].y!==undefined&&!Number.isFinite(points[i].y)) throw new Error("route point "+i+" has invalid GPX elevation");
@@ -24,11 +24,9 @@ export function alignRouteToTerrain(points, sampleTerrain, {maxRoadTerrainOffset
   const median=sorted.length?(sorted.length%2?sorted[(sorted.length-1)/2]:(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2):0;
   const rawProfile=useGpxProfile?points.map(p=>p.y+median):terrain;
   const profile=rawProfile.map((v,i)=>{
-    if(!useGpxProfile||smoothWindow===1)return v;
-    const radius=Math.floor(smoothWindow/2),window=[];
-    for(let k=-radius;k<=radius;k++)window.push(rawProfile[Math.max(0,Math.min(rawProfile.length-1,i+k))]);
-    window.sort((a,b)=>a-b);
-    return window[Math.floor(window.length/2)];
+    if(!useGpxProfile||i===0||i===rawProfile.length-1)return v;
+    const localTrend=(rawProfile[i-1]+rawProfile[i+1])/2;
+    return Math.abs(v-localTrend)>spikeThreshold?localTrend:v;
   });
   const aligned=[];let minTerrain=Infinity,maxTerrain=-Infinity,elevationGain=0,elevationLoss=0,maxAbsGrade=0,maxAbsProfileOffset=0,maxAbsRoadTerrainOffset=0,totalDistance=0,previous=null;
   for(let i=0;i<points.length;i++){
@@ -47,5 +45,5 @@ export function alignRouteToTerrain(points, sampleTerrain, {maxRoadTerrainOffset
     aligned.push({...p,y,terrainY,profileOffset,distance:totalDistance});
     previous={x:p.x,z:p.z,y};
   }
-  return {points:aligned,diagnostics:{pointCount:aligned.length,totalDistance,minTerrainElevation:minTerrain,maxTerrainElevation:maxTerrain,terrainRelief:maxTerrain-minTerrain,elevationGain,elevationLoss,maxAbsGradePercent:maxAbsGrade*100,maxAbsGpxProfileOffset:maxAbsProfileOffset,datumOffsetMedian:median,maxAbsRoadTerrainOffset,roadTerrainOffsetWarningThreshold:maxRoadTerrainOffsetWarning,roadTerrainOffsetWarning:maxAbsRoadTerrainOffset>maxRoadTerrainOffsetWarning,usedGpxElevationProfile:useGpxProfile,smoothWindow:useGpxProfile?smoothWindow:0}};
+  return {points:aligned,diagnostics:{pointCount:aligned.length,totalDistance,minTerrainElevation:minTerrain,maxTerrainElevation:maxTerrain,terrainRelief:maxTerrain-minTerrain,elevationGain,elevationLoss,maxAbsGradePercent:maxAbsGrade*100,maxAbsGpxProfileOffset:maxAbsProfileOffset,datumOffsetMedian:median,maxAbsRoadTerrainOffset,roadTerrainOffsetWarningThreshold:maxRoadTerrainOffsetWarning,roadTerrainOffsetWarning:maxAbsRoadTerrainOffset>maxRoadTerrainOffsetWarning,usedGpxElevationProfile:useGpxProfile,spikeThreshold:useGpxProfile?spikeThreshold:0}};
 }
