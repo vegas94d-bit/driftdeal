@@ -135,29 +135,62 @@ export function analyzeTrackFlow(points, {
  * Supported edits: lateralOffset (metres), elevationOffset (metres), width
  * (full road width in metres). Edits are ordered; later matching edits win.
  */
+function smoothstep01(value) {
+  const t = Math.max(0, Math.min(1, value));
+  return t * t * (3 - 2 * t);
+}
+
+function editWeight(distance, edit) {
+  const blendIn = edit.blendIn ?? 0;
+  const blendOut = edit.blendOut ?? 0;
+  if (!Number.isFinite(blendIn) || blendIn < 0 ||
+      !Number.isFinite(blendOut) || blendOut < 0)
+    throw new RangeError("blendIn and blendOut must be non-negative distances");
+  if (distance < edit.from - blendIn || distance > edit.to + blendOut) return 0;
+  if (blendIn > 0 && distance < edit.from)
+    return smoothstep01((distance - (edit.from - blendIn)) / blendIn);
+  if (blendOut > 0 && distance > edit.to)
+    return 1 - smoothstep01((distance - edit.to) / blendOut);
+  return distance >= edit.from && distance <= edit.to ? 1 : 0;
+}
+
+/**
+ * Applies ordered, distance-bounded artistic edits to a copy of the route.
+ * blendIn/blendOut extend each edit's influence beyond its full-strength
+ * [from,to] interval, using smoothstep envelopes to avoid geometry kinks.
+ * Later edits blend over earlier values; the source route is never mutated.
+ */
 export function applyGameplayEdits(points, edits = []) {
   validatePoints(points);
   if (!Array.isArray(edits)) throw new TypeError("edits must be an array");
   const distances = cumulativeDistances(points);
+  for (const edit of edits) {
+    if (!edit || !Number.isFinite(edit.from) || !Number.isFinite(edit.to) ||
+        edit.from < 0 || edit.to < edit.from)
+      throw new RangeError("each edit needs a valid from/to distance range");
+    if (edit.lateralOffset !== undefined && !Number.isFinite(edit.lateralOffset))
+      throw new TypeError("lateralOffset must be finite");
+    if (edit.elevationOffset !== undefined && !Number.isFinite(edit.elevationOffset))
+      throw new TypeError("elevationOffset must be finite");
+    if (edit.width !== undefined &&
+        (!Number.isFinite(edit.width) || edit.width < 3.5 || edit.width > 18))
+      throw new RangeError("gameplay road width must be between 3.5m and 18m");
+    // Validate blend distances even if no station happens to enter the envelope.
+    editWeight(edit.from, edit);
+  }
+
   const output = points.map((point, index) => {
-    let lateralOffset = 0, elevationOffset = 0, width = Number.isFinite(point.width) ? point.width : 6.5;
+    let lateralOffset = 0, elevationOffset = 0;
+    let width = Number.isFinite(point.width) ? point.width : 6.5;
     for (const edit of edits) {
-      if (!edit || !Number.isFinite(edit.from) || !Number.isFinite(edit.to) || edit.from < 0 || edit.to < edit.from)
-        throw new RangeError("each edit needs a valid from/to distance range");
-      if (distances[index] < edit.from || distances[index] > edit.to) continue;
-      if (edit.lateralOffset !== undefined) {
-        if (!Number.isFinite(edit.lateralOffset)) throw new TypeError("lateralOffset must be finite");
-        lateralOffset = edit.lateralOffset;
-      }
-      if (edit.elevationOffset !== undefined) {
-        if (!Number.isFinite(edit.elevationOffset)) throw new TypeError("elevationOffset must be finite");
-        elevationOffset = edit.elevationOffset;
-      }
-      if (edit.width !== undefined) {
-        if (!Number.isFinite(edit.width) || edit.width < 3.5 || edit.width > 18)
-          throw new RangeError("gameplay road width must be between 3.5m and 18m");
-        width = edit.width;
-      }
+      const weight = editWeight(distances[index], edit);
+      if (weight <= 0) continue;
+      if (edit.lateralOffset !== undefined)
+        lateralOffset += edit.lateralOffset * weight;
+      if (edit.elevationOffset !== undefined)
+        elevationOffset += edit.elevationOffset * weight;
+      if (edit.width !== undefined)
+        width += (edit.width - width) * weight;
     }
     const before = points[Math.max(0, index - 1)], after = points[Math.min(points.length - 1, index + 1)];
     const length = Math.hypot(after.x - before.x, after.z - before.z) || 1;
@@ -169,9 +202,21 @@ export function applyGameplayEdits(points, edits = []) {
       z: point.z + nz * lateralOffset,
       width,
       sourceIndex: index,
-      sourceDistance: distances[index]
+      sourceDistance: distances[index],
+      gameplayOffset: { lateral: lateralOffset, elevation: elevationOffset }
     };
   });
+
+  let maxLateralChangePerMeter = 0, maxWidthChangePerMeter = 0, maxElevationChangePerMeter = 0;
+  for (let i = 1; i < output.length; i++) {
+    const ds = distances[i] - distances[i - 1];
+    maxLateralChangePerMeter = Math.max(maxLateralChangePerMeter,
+      Math.abs(output[i].gameplayOffset.lateral - output[i - 1].gameplayOffset.lateral) / ds);
+    maxElevationChangePerMeter = Math.max(maxElevationChangePerMeter,
+      Math.abs(output[i].gameplayOffset.elevation - output[i - 1].gameplayOffset.elevation) / ds);
+    maxWidthChangePerMeter = Math.max(maxWidthChangePerMeter,
+      Math.abs(output[i].width - output[i - 1].width) / ds);
+  }
   return {
     points: output,
     diagnostics: {
@@ -180,6 +225,9 @@ export function applyGameplayEdits(points, edits = []) {
         Math.hypot(point.x - points[i].x, point.z - points[i].z) > 1e-8 ||
         point.y !== points[i].y || point.width !== (Number.isFinite(points[i].width) ? points[i].width : 6.5)
       ).length,
+      maxLateralChangePerMeter,
+      maxWidthChangePerMeter,
+      maxElevationChangePerMeter,
       sourcePreserved: points.every((point, i) =>
         point.x === points[i].x && point.z === points[i].z && point.y === points[i].y
       )
