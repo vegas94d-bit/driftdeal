@@ -14,7 +14,7 @@ test("viewer has one module script and valid JavaScript syntax",()=>{
 test("viewer references existing local modules and controls",()=>{
   for(const name of ["road-ribbon.mjs","route-import.mjs"])
     assert.ok(html.includes("./"+name),"missing module reference "+name);
-  for(const id of ["roadWidth","shoulderWidth","segments","terrainToggle","shoulderToggle","wireToggle","topToggle","resetView","gpxFile","demFile","routeStatus","stats"])
+  for(const id of ["roadWidth","shoulderWidth","segments","terrainToggle","shoulderToggle","wireToggle","topToggle","resetView","gpxFile","demFile","exportRoad","routeStatus","stats"])
     assert.ok(html.includes('id="'+id+'"'),"missing UI control "+id);
 });
 
