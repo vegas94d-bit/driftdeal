@@ -47,9 +47,15 @@ These are blockout targets to validate in the viewer, not measured road dimensio
 
 The module is independent of the GPX source format. Projection/import remains the responsibility of the existing route importer. No source route coordinates or third-party GPX data are committed in this change.
 
+## Viewer integration
+
+The isolated Three.js viewer now imports `segment-package.mjs`. After a route is loaded, it defaults to chainage 5,550–6,450 m when the route is long enough, otherwise to the first available 900 m. The user can edit start/end chainage, display the selected segment, or return to the whole route. The viewer reports segment length, detected corner sections and direction changes. The reference route remains unchanged.
+
+This is code-level integration only; it has not yet been visually inspected in a browser.
+
 ## Not yet verified
 
-- No browser viewer or in-car camera playtest has been run.
+- No browser visual verification or in-car camera playtest has been run.
 - No claim is made that this is the Streetcar Special layout.
 - No final radius, road width, banking, collision or terrain grading has been approved.
-- No viewer or production game integration is included in this stage.
+- No production game integration is included in this stage.
