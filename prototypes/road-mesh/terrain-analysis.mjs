@@ -25,9 +25,10 @@ export function alignRouteToTerrain(points, sampleTerrain, {maxRoadTerrainOffset
   const rawProfile=useGpxProfile?points.map(p=>p.y+median):terrain;
   const profile=rawProfile.map((v,i)=>{
     if(!useGpxProfile||smoothWindow===1)return v;
-    const radius=Math.floor(smoothWindow/2),window=rawProfile.slice(Math.max(0,i-radius),Math.min(rawProfile.length,i+radius+1)).sort((a,b)=>a-b);
-    const mid=Math.floor(window.length/2);
-    return window.length%2?window[mid]:(window[mid-1]+window[mid])/2;
+    const radius=Math.floor(smoothWindow/2),window=[];
+    for(let k=-radius;k<=radius;k++)window.push(rawProfile[Math.max(0,Math.min(rawProfile.length-1,i+k))]);
+    window.sort((a,b)=>a-b);
+    return window[Math.floor(window.length/2)];
   });
   const aligned=[];let minTerrain=Infinity,maxTerrain=-Infinity,elevationGain=0,elevationLoss=0,maxAbsGrade=0,maxAbsProfileOffset=0,maxAbsRoadTerrainOffset=0,totalDistance=0,previous=null;
   for(let i=0;i<points.length;i++){
