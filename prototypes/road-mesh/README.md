@@ -64,7 +64,7 @@ python -m http.server 8000
 node --test *.test.mjs
 ```
 
-GitHub Actions автоматически запускает тесты при изменениях в этой папке. GitHub Actions run #169, Node.js 22: **41/41 тест пройден**.
+GitHub Actions автоматически запускает тесты при изменениях в этой папке. GitHub Actions run #184, Node.js 22: **49/49 тестов пройдено**, включая 8 тестов игрового анализа и неразрушающих правок маршрута.
 
 ## Импорт OpenStreetMap / Overpass
 
