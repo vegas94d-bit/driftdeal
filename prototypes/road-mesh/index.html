@@ -45,13 +45,13 @@
     <span><i class="key" style="background:#52634f"></i>рельеф</span>
   </div>
 </div>
-<div class="panel"><h2>Параметры геометрии</h2><div class="control"><label for="roadWidth">Ширина асфальта</label><output id="roadWidthValue">12 м</output><input id="roadWidth" type="range" min="6" max="18" step="0.5" value="12"></div><div class="control"><label for="shoulderWidth">Ширина обочины</label><output id="shoulderWidthValue">18 м</output><input id="shoulderWidth" type="range" min="10" max="28" step="0.5" value="18"></div><div class="control"><label for="segments">Сегментация</label><output id="segmentsValue">700</output><input id="segments" type="range" min="150" max="1400" step="50" value="700"></div><div class="toggles"><button id="terrainToggle">Рельеф: вкл.</button><button id="shoulderToggle">Обочина: вкл.</button><button id="wireToggle">Сетка: выкл.</button><button id="topToggle">Вид сверху</button></div><button id="resetView">Сбросить камеру</button><label class="filepick">Загрузить GPX-маршрут<input id="gpxFile" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml"></label><div class="status" id="routeStatus">Сейчас используется синтетическая тестовая трасса. GPX импортируется как план маршрута; для точных высот нужен DEM.</div><div class="stats" id="stats">Расчёт геометрии…</div><div class="muted">Изменения применяются к тестовой трассе сразу.</div></div><div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
+<div class="panel"><h2>Параметры геометрии</h2><div class="control"><label for="roadWidth">Ширина асфальта</label><output id="roadWidthValue">12 м</output><input id="roadWidth" type="range" min="6" max="18" step="0.5" value="12"></div><div class="control"><label for="shoulderWidth">Ширина обочины</label><output id="shoulderWidthValue">18 м</output><input id="shoulderWidth" type="range" min="10" max="28" step="0.5" value="18"></div><div class="control"><label for="segments">Сегментация</label><output id="segmentsValue">700</output><input id="segments" type="range" min="150" max="1400" step="50" value="700"></div><div class="toggles"><button id="terrainToggle">Рельеф: вкл.</button><button id="shoulderToggle">Обочина: вкл.</button><button id="wireToggle">Сетка: выкл.</button><button id="topToggle">Вид сверху</button></div><button id="resetView">Сбросить камеру</button><label class="filepick">Загрузить GPX-маршрут<input id="gpxFile" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml"></label><label class="filepick">Загрузить DEM JSON<input id="demFile" type="file" accept=".json,application/json"></label><div class="status" id="routeStatus">Сейчас используется синтетическая тестовая трасса. GPX импортируется как план маршрута; для точных высот нужен DEM.</div><div class="stats" id="stats">Расчёт геометрии…</div><div class="muted">Изменения применяются к тестовой трассе сразу.</div></div><div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
 <div class="error" id="error"></div>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildRoadRibbon, toThreeGeometry } from './road-ribbon.mjs';
-import { parseGpx, projectGpxToLocal, resamplePolyline } from './route-import.mjs';
+import { parseGpx, projectGpxToLocal, resamplePolyline, createGridHeightSampler } from './route-import.mjs';
 
 const errorBox = document.getElementById('error');
 try {
@@ -91,24 +91,33 @@ try {
   scene.add(sun);
 
   // Deterministic terrain used only to validate the road/terrain layering.
-  function terrainHeight(x, z) {
+  let demData = null, demSampler = null, importedLocalRoute = null;
+  function syntheticTerrainHeight(x, z) {
     const ridgeA = 68 * Math.exp(-Math.pow((x + 270) / 280, 2)) * Math.exp(-Math.pow((z - 40) / 700, 2));
     const ridgeB = 52 * Math.exp(-Math.pow((x - 360) / 360, 2)) * Math.exp(-Math.pow((z + 220) / 520, 2));
     const broad = 24 * Math.sin(x * 0.0024 + z * 0.0011) + 17 * Math.cos(z * 0.0031 - x * 0.0014);
     const detail = 5 * Math.sin(x * 0.013) * Math.cos(z * 0.011);
     return ridgeA + ridgeB + broad + detail;
   }
+  function terrainHeight(x,z) { return demSampler ? demSampler(x,z) : syntheticTerrainHeight(x,z); }
 
   function buildTerrain() {
-    const width = 1800, depth = 1500, nx = 180, nz = 150;
+    for (const child of terrainGroup.children) { child.geometry?.dispose(); child.material?.dispose(); }
+    terrainGroup.clear();
+    const nx = demData ? Math.min(300,demData.width-1) : 180;
+    const nz = demData ? Math.min(300,demData.height-1) : 150;
+    const width = demData ? (demData.width-1)*demData.spacingX : 1800;
+    const depth = demData ? (demData.height-1)*demData.spacingZ : 1500;
+    const originX = demData ? demData.originX : -width/2;
+    const originZ = demData ? demData.originZ : -depth/2;
     const positions = [], colors = [], indices = [];
     const low = new THREE.Color(0x354637);
     const mid = new THREE.Color(0x596a51);
     const high = new THREE.Color(0x7c8068);
     for (let iz = 0; iz <= nz; iz++) {
-      const z = -depth / 2 + depth * iz / nz;
+      const z = originZ + depth * iz / nz;
       for (let ix = 0; ix <= nx; ix++) {
-        const x = -width / 2 + width * ix / nx;
+        const x = originX + width * ix / nx;
         const y = terrainHeight(x, z);
         positions.push(x, y, z);
         const t = THREE.MathUtils.clamp((y + 10) / 145, 0, 1);
@@ -131,7 +140,7 @@ try {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
     const mesh = new THREE.Mesh(g, m);
     mesh.receiveShadow = true;
-    scene.add(mesh);
+    terrainGroup.add(mesh);
   }
 
   function makeTestCenterline() {
@@ -150,8 +159,7 @@ try {
   buildTerrain();
   let route = makeTestCenterline();
 
-  //   // Live geometry controls rebuild only the road layers; terrain and route remain stable.
-  const terrainMeshes = scene.children.filter(o => o.isMesh && o.geometry?.attributes?.color);
+  // Live geometry controls rebuild only the road layers; terrain and route remain stable.
   const roadGroup = new THREE.Group();
   scene.add(roadGroup);
   let roadMesh, shoulderMesh;
@@ -179,7 +187,12 @@ try {
         return -Math.atan(curvature * 14);
       }
     });
-    for (const child of roadGroup.children) {\n      child.geometry?.dispose();\n      if (Array.isArray(child.material)) child.material.forEach(m=>m.dispose());\n      else child.material?.dispose();\n    }\n    roadGroup.clear();
+    for (const child of roadGroup.children) {
+      child.geometry?.dispose();
+      if (Array.isArray(child.material)) child.material.forEach(m=>m.dispose());
+      else child.material?.dispose();
+    }
+    roadGroup.clear();
     shoulderMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.shoulder),
       new THREE.MeshStandardMaterial({color:0x898675,roughness:1,side:THREE.DoubleSide,wireframe}));
     roadMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.road),
@@ -209,9 +222,8 @@ try {
   shoulderInput.addEventListener('input',rebuildRoad);
   segmentsInput.addEventListener('input',rebuildRoad);
   $('terrainToggle').addEventListener('click',e=>{
-    const visible=terrainMeshes.some(m=>m.visible);
-    terrainMeshes.forEach(m=>m.visible=!visible);
-    e.currentTarget.textContent='Рельеф: '+(!visible?'вкл.':'выкл.');
+    terrainGroup.visible=!terrainGroup.visible;
+    e.currentTarget.textContent='Рельеф: '+(terrainGroup.visible?'вкл.':'выкл.');
   });
   $('shoulderToggle').addEventListener('click',e=>{
     shoulderMesh.visible=!shoulderMesh.visible;
@@ -232,26 +244,47 @@ try {
     controls.target.set(0,40,0);
     controls.update();
   });
+  function rebuildImportedRoute() {
+    if (!importedLocalRoute) return;
+    const elevations=importedLocalRoute.map(p=>p.y).filter(Number.isFinite);
+    const baseElevation=elevations.length?elevations[0]:null;
+    const points=importedLocalRoute.map(p=>new THREE.Vector3(
+      p.x,
+      demData && p.y!==null ? p.y : terrainHeight(p.x,p.z)+(baseElevation!==null&&p.y!==null?p.y-baseElevation:0),
+      p.z
+    ));
+    route=new THREE.CatmullRomCurve3(points,false,'centripetal',0.35);
+    rebuildRoad();
+    rebuildMarkers();
+    controls.target.copy(points[Math.floor(points.length/2)]);
+    controls.update();
+  }
   $('gpxFile').addEventListener('change',async event=>{
     const file=event.target.files?.[0];
     if(!file) return;
     try {
       const geographic=parseGpx(await file.text());
-      const local=projectGpxToLocal(geographic);
-      const sampled=resamplePolyline(local,4);
-      const elevations=sampled.map(p=>p.y).filter(Number.isFinite);
-      const baseElevation=elevations.length?elevations[0]:null;
-      const points=sampled.map(p=>new THREE.Vector3(
-        p.x, terrainHeight(p.x,p.z)+(baseElevation!==null&&p.y!==null?p.y-baseElevation:0), p.z
-      ));
-      route=new THREE.CatmullRomCurve3(points,false,'centripetal',0.35);
-      rebuildRoad();
-      rebuildMarkers();
-      controls.target.set(points[Math.floor(points.length/2)].x,points[Math.floor(points.length/2)].y,points[Math.floor(points.length/2)].z);
-      controls.update();
-      $('routeStatus').textContent='Загружено точек: '+geographic.length+'. Длина маршрута: '+sampled[sampled.length-1].distance.toFixed(0)+' м. Высотный профиль относительный; синтетический terrain не является DEM.';
+      importedLocalRoute=resamplePolyline(projectGpxToLocal(geographic),4);
+      rebuildImportedRoute();
+      $('routeStatus').textContent='GPX: '+geographic.length+' исходных точек; длина '+importedLocalRoute[importedLocalRoute.length-1].distance.toFixed(0)+' м. '+(demData?'Высоты взяты из GPX; проверь совпадение вертикального датума DEM.':'Высоты относительные, привязаны к синтетическому terrain. Для точного профиля загрузите DEM.');
     } catch(error) {
-      $('routeStatus').textContent='Не удалось импортировать GPX: '+(error?.message||String(error));
+      $('routeStatus').textContent='Ошибка GPX: '+(error?.message||String(error));
+    }
+  });
+  $('demFile').addEventListener('change',async event=>{
+    const file=event.target.files?.[0];
+    if(!file) return;
+    try {
+      const parsed=JSON.parse(await file.text());
+      const sampler=createGridHeightSampler(parsed,{outside:'clamp'});
+      if(!Number.isFinite(parsed.originX)||!Number.isFinite(parsed.originZ)) throw new Error('DEM должен содержать originX и originZ');
+      demData=parsed;
+      demSampler=sampler;
+      buildTerrain();
+      if(importedLocalRoute) rebuildImportedRoute(); else rebuildRoad();
+      $('routeStatus').textContent='DEM загружен: '+parsed.width+' × '+parsed.height+' узлов; шаг '+parsed.spacingX+' × '+parsed.spacingZ+' м. Вне покрытия DEM высота ограничивается краевыми значениями.';
+    } catch(error) {
+      $('routeStatus').textContent='Ошибка DEM: '+(error?.message||String(error));
     }
   });
 
