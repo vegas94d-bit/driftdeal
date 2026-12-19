@@ -41,3 +41,17 @@ test("viewer can extract and display an isolated chainage-bounded gameplay segme
   assert.ok(html.includes("Исходный маршрут не изменён"),"viewer must expose source-preservation status");
   assert.ok(html.includes("function showWholeRoute()"),"viewer must retain a whole-route inspection mode");
 });
+
+test("viewer builds a cropped graded DEM terrain mesh around the active road",()=>{
+  assert.ok(html.includes("./terrain-mesh.mjs"),"viewer must import the tested terrain mesh builder");
+  assert.ok(html.includes("buildGradedTerrainMesh({"),"viewer must build terrain through the corridor grading module");
+  assert.ok(html.includes("foundationHalfWidth:Math.max(...stations.map(s=>s.shoulderW/2))"),
+    "grading foundation must follow the actual road base width");
+  assert.ok(html.includes("const margin = 65"),"terrain tile must be cropped around the active segment");
+  assert.ok(html.includes("demData.values[(row0+row)*demData.width+col0+column]"),
+    "cropped DEM must preserve source row-major indexing");
+  assert.ok(html.includes("if(demData) buildGradedTerrain();"),
+    "both segment and whole-route rebuilds must regenerate graded terrain");
+  assert.ok(html.includes("meshData.grading.maxCut")&&html.includes("meshData.grading.maxFill"),
+    "viewer must expose cut/fill diagnostics");
+});
