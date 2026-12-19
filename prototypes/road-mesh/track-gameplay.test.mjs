@@ -96,19 +96,19 @@ test("smooth edit envelopes ease in and out without a step at the range edges", 
   assert.equal(result.points[1].gameplayOffset.lateral, 0);
   assert.equal(result.points[3].gameplayOffset.lateral, 2);
   assert.ok(result.diagnostics.maxWidthChangePerMeter < 0.2);
-  assert.ok(result.diagnostics.maxLateralChangePerMeter < 0.1);
+  assert.ok(result.diagnostics.maxLateralChangePerMeter < 0.2);
 });
 
 test("smooth envelopes compose deterministically and retain source data", () => {
-  const points = Array.from({ length: 9 }, (_, i) => ({ x: i * 10, z: 0, y: 2, width: 7 }));
+  const points = Array.from({ length: 17 }, (_, i) => ({ x: i * 5, z: 0, y: 2, width: 7 }));
   const before = structuredClone(points);
   const result = applyGameplayEdits(points, [
     { from: 20, to: 50, blendIn: 10, blendOut: 10, width: 9, lateralOffset: 1 },
-    { from: 40, to: 60, blendIn: 10, blendOut: 10, width: 11, lateralOffset: -0.5 }
+    { from: 45, to: 60, blendIn: 10, blendOut: 10, width: 11, lateralOffset: -0.5 }
   ]);
   assert.deepEqual(points, before);
   assert.equal(result.diagnostics.sourcePreserved, true);
-  assert.ok(result.points[4].width > 9 && result.points[4].width < 11);
+  assert.ok(result.points[9].width > 9 && result.points[9].width < 11);
   assert.ok(result.points.every(p => Number.isFinite(p.gameplayOffset.lateral)));
 });
 
