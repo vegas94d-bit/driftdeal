@@ -51,11 +51,13 @@ The module is independent of the GPX source format. Projection/import remains th
 
 The isolated Three.js viewer now imports `segment-package.mjs`. After a route is loaded, it defaults to chainage 5,550–6,450 m when the route is long enough, otherwise to the first available 900 m. The user can edit start/end chainage, display the selected segment, or return to the whole route. The viewer reports segment length, detected corner sections and direction changes. The reference route remains unchanged.
 
+The viewer now also routes DEM-backed terrain through `buildGradedTerrainMesh`: it crops the source DEM around the active road ribbon, preserves the source grid topology, grades the corridor and exposes maximum cut/fill plus changed-vertex diagnostics. The crop is local to the currently visible segment to bound the grading solver cost.
+
 This is code-level integration only; it has not yet been visually inspected in a browser.
 
 ## Not yet verified
 
-- No browser visual verification or in-car camera playtest has been run.
+- No browser visual verification or in-car camera playtest has been run. CI run #229 passed 62/62 automated tests, including inline viewer syntax and terrain integration assertions.
 - No claim is made that this is the Streetcar Special layout.
 - No final radius, road width, banking, collision or terrain grading has been approved.
 - No production game integration is included in this stage.
