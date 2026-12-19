@@ -64,7 +64,7 @@ python -m http.server 8000
 node --test *.test.mjs
 ```
 
-GitHub Actions автоматически запускает тесты при изменениях в этой папке. Подтверждённый прогон до mesh builder: run #163, 34/34 теста. Новый mesh builder имеет отдельные 7 локально проверенных тестов; общий CI после добавления ожидает запуска.
+GitHub Actions автоматически запускает тесты при изменениях в этой папке. GitHub Actions run #169, Node.js 22: **41/41 тест пройден**.
 
 ## Импорт OpenStreetMap / Overpass
 
