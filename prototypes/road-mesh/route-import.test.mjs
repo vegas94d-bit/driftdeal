@@ -30,6 +30,8 @@ test("bilinearly samples a regular DEM",()=>{
   assert.equal(sample(0,0),0);
   assert.equal(sample(10,10),30);
   assert.equal(sample(5,5),15);
+  assert.throws(()=>sample(-1,0),/outside DEM/,"strict bounds are the default");
+  assert.equal(createGridHeightSampler({width:2,height:2,originX:0,originZ:0,spacingX:10,spacingZ:10,values:[0,1,2,3]},{outside:"clamp"})(-1,0),0);
   assert.throws(()=>createGridHeightSampler({width:2,height:2,originX:0,originZ:0,spacingX:10,spacingZ:10,values:[0,1,2,3]},{outside:"throw"})(-1,0),/outside DEM/);
 });
 
