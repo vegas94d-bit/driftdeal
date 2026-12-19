@@ -79,3 +79,42 @@ test("rejects malformed routes, edit ranges and unsafe road widths", () => {
   assert.throws(() => applyGameplayEdits(points, [{ from: 5, to: 2, width: 8 }]), /distance range/);
   assert.throws(() => applyGameplayEdits(points, [{ from: 0, to: 20, width: 22 }]), /3.5m and 18m/);
 });
+
+test("smooth edit envelopes ease in and out without a step at the range edges", () => {
+  const points = Array.from({ length: 11 }, (_, i) => ({ x: i * 10, z: 0, y: 0 }));
+  const result = applyGameplayEdits(points, [{
+    from: 30, to: 60, blendIn: 20, blendOut: 20,
+    lateralOffset: 2, elevationOffset: 1, width: 10
+  }]);
+  const widths = result.points.map(p => p.width);
+  assert.equal(widths[1], 6.5);
+  assert.ok(widths[2] > 6.5 && widths[2] < 10);
+  assert.equal(widths[3], 10);
+  assert.equal(widths[6], 10);
+  assert.ok(widths[7] > 6.5 && widths[7] < 10);
+  assert.equal(widths[8], 6.5);
+  assert.equal(result.points[1].gameplayOffset.lateral, 0);
+  assert.equal(result.points[3].gameplayOffset.lateral, 2);
+  assert.ok(result.diagnostics.maxWidthChangePerMeter < 0.2);
+  assert.ok(result.diagnostics.maxLateralChangePerMeter < 0.1);
+});
+
+test("smooth envelopes compose deterministically and retain source data", () => {
+  const points = Array.from({ length: 9 }, (_, i) => ({ x: i * 10, z: 0, y: 2, width: 7 }));
+  const before = structuredClone(points);
+  const result = applyGameplayEdits(points, [
+    { from: 20, to: 50, blendIn: 10, blendOut: 10, width: 9, lateralOffset: 1 },
+    { from: 40, to: 60, blendIn: 10, blendOut: 10, width: 11, lateralOffset: -0.5 }
+  ]);
+  assert.deepEqual(points, before);
+  assert.equal(result.diagnostics.sourcePreserved, true);
+  assert.ok(result.points[4].width > 9 && result.points[4].width < 11);
+  assert.ok(result.points.every(p => Number.isFinite(p.gameplayOffset.lateral)));
+});
+
+test("rejects negative smooth blend distances", () => {
+  const points = [{ x: 0, z: 0 }, { x: 10, z: 0 }, { x: 20, z: 0 }];
+  assert.throws(() => applyGameplayEdits(points, [
+    { from: 0, to: 20, blendIn: -1, lateralOffset: 1 }
+  ]), /blendIn and blendOut/);
+});
