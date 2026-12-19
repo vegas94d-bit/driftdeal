@@ -182,7 +182,7 @@ export function resamplePolyline(points, spacing = 3) {
  * {width,height,originX,originZ,spacingX,spacingZ,values:[row-major elevations]}
  * Rows progress in +Z; columns in +X.
  */
-export function createGridHeightSampler(dem,{outside="clamp"}={}) {
+export function createGridHeightSampler(dem,{outside="throw"}={}) {
   if(!dem||!Number.isInteger(dem.width)||!Number.isInteger(dem.height)||dem.width<2||dem.height<2)
     throw new TypeError("DEM width and height must be integers >= 2");
   if(!Array.isArray(dem.values)&&!ArrayBuffer.isView(dem.values)) throw new TypeError("DEM values must be an array or typed array");
