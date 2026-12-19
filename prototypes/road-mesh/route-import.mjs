@@ -1,0 +1,100 @@
+/**
+ * Minimal, dependency-free GPX and regular-grid DEM ingestion.
+ * Coordinates are converted to a local metric frame (x east, z south).
+ */
+const EARTH_RADIUS_M = 6371008.8;
+const rad = d => d * Math.PI / 180;
+
+export function parseGpx(xml) {
+  if (typeof xml !== "string" || !xml.trim()) throw new TypeError("GPX XML text is required");
+  const points = [];
+  const tagPattern = /<(?:trkpt|rtept)\b([^>]*)>([\s\S]*?)<\/(?:trkpt|rtept)\s*>/gi;
+  let match;
+  while ((match = tagPattern.exec(xml))) {
+    const attrs = match[1];
+    const lat = Number((attrs.match(/\blat\s*=\s*["']([^"']+)["']/i)||[])[1]);
+    const lon = Number((attrs.match(/\blon\s*=\s*["']([^"']+)["']/i)||[])[1]);
+    const eleMatch = match[2].match(/<ele\b[^>]*>\s*([^<]+)\s*<\/ele>/i);
+    const ele = eleMatch ? Number(eleMatch[1]) : null;
+    if (!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)
+      throw new Error("GPX contains invalid latitude/longitude");
+    points.push({lat,lon,elevation:Number.isFinite(ele)?ele:null});
+  }
+  if (points.length < 2) throw new Error("GPX must contain at least two track or route points");
+  return points;
+}
+
+export function projectGpxToLocal(points, origin = null) {
+  if (!Array.isArray(points)||points.length<2) throw new TypeError("at least two geographic points are required");
+  const base = origin || {lat:points[0].lat,lon:points[0].lon};
+  const cosLat = Math.cos(rad(base.lat));
+  return points.map(p=>({
+    x: EARTH_RADIUS_M * rad(p.lon-base.lon) * cosLat,
+    z: -EARTH_RADIUS_M * rad(p.lat-base.lat),
+    y: p.elevation,
+    lat:p.lat,lon:p.lon
+  }));
+}
+
+export function resamplePolyline(points, spacing = 3) {
+  if (!Array.isArray(points)||points.length<2) throw new TypeError("at least two points are required");
+  if (!(spacing>0)) throw new RangeError("spacing must be positive");
+  const cumulative=[0];
+  for(let i=1;i<points.length;i++){
+    const d=Math.hypot(points[i].x-points[i-1].x,points[i].z-points[i-1].z);
+    if(d<1e-6) throw new Error("input route contains duplicate consecutive points");
+    cumulative.push(cumulative[i-1]+d);
+  }
+  const total=cumulative[cumulative.length-1], out=[];
+  const count=Math.max(2,Math.ceil(total/spacing));
+  let segment=0;
+  for(let i=0;i<=count;i++){
+    const d=total*i/count;
+    while(segment<cumulative.length-2&&cumulative[segment+1]<d) segment++;
+    const span=cumulative[segment+1]-cumulative[segment];
+    const t=(d-cumulative[segment])/span;
+    const a=points[segment],b=points[segment+1];
+    const lerp=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)?x+(y-x)*t:null;
+    out.push({x:lerp(a.x,b.x),z:lerp(a.z,b.z),y:lerp(a.y,b.y),distance:d});
+  }
+  return out;
+}
+
+/**
+ * DEM JSON schema:
+ * {width,height,originX,originZ,spacingX,spacingZ,values:[row-major elevations]}
+ * Rows progress in +Z; columns in +X.
+ */
+export function createGridHeightSampler(dem,{outside="clamp"}={}) {
+  if(!dem||!Number.isInteger(dem.width)||!Number.isInteger(dem.height)||dem.width<2||dem.height<2)
+    throw new TypeError("DEM width and height must be integers >= 2");
+  if(!Array.isArray(dem.values)&&!ArrayBuffer.isView(dem.values)) throw new TypeError("DEM values must be an array or typed array");
+  if(dem.values.length!==dem.width*dem.height) throw new RangeError("DEM values length does not match dimensions");
+  if(!(dem.spacingX>0)||!(dem.spacingZ>0)) throw new RangeError("DEM spacing must be positive");
+  if(outside!=="clamp"&&outside!=="throw") throw new RangeError("outside must be clamp or throw");
+
+  return (x,z)=>{
+    let gx=(x-dem.originX)/dem.spacingX, gz=(z-dem.originZ)/dem.spacingZ;
+    if(outside==="throw"&&(gx<0||gz<0||gx>dem.width-1||gz>dem.height-1))
+      throw new RangeError("coordinate lies outside DEM coverage");
+    gx=Math.max(0,Math.min(dem.width-1,gx));
+    gz=Math.max(0,Math.min(dem.height-1,gz));
+    const x0=Math.floor(gx),z0=Math.floor(gz);
+    const x1=Math.min(dem.width-1,x0+1),z1=Math.min(dem.height-1,z0+1);
+    const tx=gx-x0,tz=gz-z0;
+    const at=(ix,iz)=>dem.values[iz*dem.width+ix];
+    const a=at(x0,z0),b=at(x1,z0),c=at(x0,z1),d=at(x1,z1);
+    if(![a,b,c,d].every(Number.isFinite)) throw new Error("DEM contains missing/non-finite elevation samples");
+    return (a*(1-tx)+b*tx)*(1-tz)+(c*(1-tx)+d*tx)*tz;
+  };
+}
+
+export function validateLocalRoute(points) {
+  if(!Array.isArray(points)||points.length<2) throw new TypeError("route must contain at least two points");
+  for(let i=0;i<points.length;i++){
+    const p=points[i];
+    if(!Number.isFinite(p.x)||!Number.isFinite(p.z)) throw new Error("route point "+i+" has invalid x/z");
+    if(p.y!==null&&p.y!==undefined&&!Number.isFinite(p.y)) throw new Error("route point "+i+" has invalid elevation");
+  }
+  return {pointCount:points.length};
+}
