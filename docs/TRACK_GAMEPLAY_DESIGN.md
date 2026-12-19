@@ -37,11 +37,11 @@ The first version reports signed turn direction, radius, grade and contiguous co
 
 ## Gameplay edit layer
 
-The gameplay edit function copies the reference route and applies ordered distance-range edits:
+The gameplay edit function copies the reference route and applies ordered distance-range edits. Each edit can include `blendIn` and `blendOut` distances; smoothstep envelopes fade its influence in/out around the full-strength `[from,to]` interval. This prevents a hard lateral/height/width step at the edit boundaries. Overlapping lateral/elevation offsets add; width edits blend in order, so later edits can deliberately override earlier ones. Diagnostics report maximum per-metre changes for lateral offset, elevation offset and width. Without blend distances, the default remains a hard-edged edit for backward compatibility.\n\nSupported edit values:
 
-- lateralOffset: shift the playable centerline sideways in the local road-normal direction;
-- elevationOffset: raise/lower the playable route profile;
-- width: set full road width in a deliberate 3.5–18 m range.
+- `lateralOffset`: shift the playable centerline sideways in the local road-normal direction;
+- `elevationOffset`: raise/lower the playable route profile;
+- `width`: set full road width in a deliberate 3.5–18 m range.
 
 Edits are deterministic; later matching edits override earlier values. Each output station carries sourceIndex and sourceDistance. The original array is not mutated. This makes the reference route auditable and allows artistic changes to be reviewed separately.
 
@@ -73,6 +73,6 @@ The Nissan Laurel C33 is the first scale and handling reference. Road width, cor
 
 ## Current implementation boundary
 
-Implemented and unit-tested: geometric flow analysis and non-destructive distance-bounded gameplay edits.
+Implemented and unit-tested: geometric flow analysis, non-destructive distance-bounded gameplay edits, and optional smoothstep transition envelopes with per-metre change diagnostics.
 
 Not yet implemented: terrain-aware visibility, pull-off/staging placement, road-edge hazard scoring, spline smoothing/resampling after edits, viewer integration, real Akhun route verification and browser playtesting. The viewer and production game remain unchanged in this milestone.
