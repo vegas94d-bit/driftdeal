@@ -60,6 +60,13 @@ test("rejects invalid chainage, spacing and malformed source routes", () => {
   assert.throws(() => extractRouteSegment([{x:0,z:0},{x:0,z:0}], {from:0,to:1}), /duplicate/);
 });
 
+test("densifies short gameplay segments to at least three analysis stations", () => {
+  const result = buildGameplaySegment(straight, { from: 20, to: 24, spacing: 10 });
+  assert.ok(result.points.length >= 3);
+  assert.equal(result.diagnostics.exactStart, true);
+  assert.equal(result.diagnostics.exactEnd, true);
+});
+
 test("supports a route without elevation while keeping output finite", () => {
   const points = [{x:0,z:0},{x:10,z:0},{x:20,z:0}];
   const result = extractRouteSegment(points, {from:2,to:18,spacing:4});
