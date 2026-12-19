@@ -115,7 +115,12 @@ export function buildGameplaySegment(points, {
   edits = [],
   analysisOptions = {}
 } = {}) {
-  const extracted = extractRouteSegment(points, { from, to, spacing });
+  if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from)
+    throw new RangeError("from/to must define a positive in-route distance range");
+  // The flow analyzer requires at least three stations. Tighten spacing for
+  // very short segments rather than returning an unusable two-point package.
+  const effectiveSpacing = Math.min(spacing, (to - from) / 2);
+  const extracted = extractRouteSegment(points, { from, to, spacing: effectiveSpacing });
   const edited = applyGameplayEdits(extracted.points, edits);
   const output = edited.points.map(point => ({
     ...point,
