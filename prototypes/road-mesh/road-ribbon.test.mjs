@@ -71,6 +71,6 @@ test("rejects non-finite terrain samples and invalid width profiles",()=>{
   assert.throws(()=>buildRoadRibbon({curve:straightCurve(),sampleHeight:()=>NaN,segments:3}),/non-finite center elevation/);
   assert.throws(()=>buildRoadRibbon({
     curve:straightCurve(),sampleHeight:()=>0,segments:3,
-    roadWidthAt:u=>u===0.5?0:10,shoulderWidth:16
+    roadWidthAt:u=>u>0.3&&u<0.7?0:10,shoulderWidth:16
   }),/width profiles/);
 });
