@@ -28,7 +28,7 @@ test("incomplete GPX elevations fall back entirely to DEM",()=>{
   assert.equal(result.diagnostics.usedGpxElevationProfile,false);
 });
 test("reports road-ground offset and warns above threshold",()=>{
-  const result=alignRouteToTerrain([{x:0,z:0,y:20},{x:10,z:0,y:20},{x:20,z:0,y:20}],()=>0,{maxRoadTerrainOffsetWarning:15});
+  const result=alignRouteToTerrain([{x:0,z:0,y:0},{x:10,z:0,y:20},{x:20,z:0,y:40}],()=>0,{maxRoadTerrainOffsetWarning:15});
   assert.equal(result.diagnostics.maxAbsRoadTerrainOffset,20);
   assert.equal(result.diagnostics.roadTerrainOffsetWarning,true);
 });
