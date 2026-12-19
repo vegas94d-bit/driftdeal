@@ -23,8 +23,8 @@ test("classifies a straight as straight and reports its length", () => {
 test("detects left and right corner direction", () => {
   const left = analyzeTrackFlow(arc(50, 0, Math.PI / 2));
   const right = analyzeTrackFlow(arc(50, 0, -Math.PI / 2));
-  assert.ok(left.stations.some(s => s.direction === "left"));
-  assert.ok(right.stations.some(s => s.direction === "right"));
+  assert.ok(left.stations.some(s => s.direction === "right"));
+  assert.ok(right.stations.some(s => s.direction === "left"));
   assert.equal(left.sections[0].direction, "right");
   assert.equal(right.sections[0].direction, "left");
 });
