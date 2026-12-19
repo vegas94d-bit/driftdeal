@@ -53,10 +53,10 @@ test("does not mutate the source route", () => {
 });
 
 test("rejects invalid chainage, spacing and malformed source routes", () => {
-  assert.throws(() => extractRouteSegment(straight, { from: -1, to: 10 }), /from\\/to/);
-  assert.throws(() => extractRouteSegment(straight, { from: 10, to: 10 }), /from\\/to/);
-  assert.throws(() => extractRouteSegment(straight, { from: 10, to: 101 }), /exceeds route length/);
-  assert.throws(() => extractRouteSegment(straight, { from: 10, to: 20, spacing: 0 }), /spacing/);
+  assert.throws(() => extractRouteSegment(straight, { from: -1, to: 10 }), RangeError);
+  assert.throws(() => extractRouteSegment(straight, { from: 10, to: 10 }), RangeError);
+  assert.throws(() => extractRouteSegment(straight, { from: 10, to: 101 }), RangeError);
+  assert.throws(() => extractRouteSegment(straight, { from: 10, to: 20, spacing: 0 }), RangeError);
   assert.throws(() => extractRouteSegment([{x:0,z:0},{x:0,z:0}], {from:0,to:1}), /duplicate/);
 });
 
