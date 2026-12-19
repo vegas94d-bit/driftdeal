@@ -17,7 +17,7 @@
   .key{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
   .note{position:fixed;right:18px;bottom:16px;padding:8px 11px;background:rgba(9,15,14,.72);border:1px solid rgba(220,235,220,.1);border-radius:8px;color:#aab7ad;font-size:11px}
   .error{position:fixed;inset:auto 16px 58px 16px;padding:12px;background:#401d1b;color:#ffe1dc;border-radius:8px;display:none;z-index:5}
-  .panel{position:fixed;right:18px;top:18px;width:250px;padding:13px 14px;background:rgba(9,15,14,.86);border:1px solid rgba(220,235,220,.13);border-radius:12px;backdrop-filter:blur(12px);font-size:11px}
+  .panel{position:fixed;right:18px;top:18px;width:270px;max-height:calc(100vh - 36px);overflow:auto;padding:13px 14px;background:rgba(9,15,14,.86);border:1px solid rgba(220,235,220,.13);border-radius:12px;backdrop-filter:blur(12px);font-size:11px}.segment-controls{border-top:1px solid #455047;margin-top:10px;padding-top:10px}.segment-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.segment-fields label{display:grid;gap:4px;color:#b9c5b9}.segment-fields input{width:100%;min-width:0;background:#18211d;color:#e8ece8;border:1px solid #536159;border-radius:6px;padding:6px;font:inherit}.segment-actions{display:flex;gap:6px}.segment-actions button{flex:1}
   .panel h2{font-size:12px;margin:0 0 10px;letter-spacing:.08em;text-transform:uppercase}
   .control{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;margin:9px 0}
   .control input[type=range]{grid-column:1/3;width:100%;accent-color:#b9c5b9}
@@ -45,7 +45,7 @@
     <span><i class="key" style="background:#52634f"></i>рельеф</span>
   </div>
 </div>
-<div class="panel"><h2>Параметры геометрии</h2><div class="control"><label for="roadWidth">Ширина асфальта</label><output id="roadWidthValue">12 м</output><input id="roadWidth" type="range" min="6" max="18" step="0.5" value="12"></div><div class="control"><label for="shoulderWidth">Общая ширина основания</label><output id="shoulderWidthValue">18 м</output><input id="shoulderWidth" type="range" min="10" max="28" step="0.5" value="18"></div><div class="control"><label for="segments">Сегментация</label><output id="segmentsValue">700</output><input id="segments" type="range" min="150" max="1400" step="50" value="700"></div><div class="toggles"><button id="terrainToggle">Рельеф: вкл.</button><button id="shoulderToggle">Обочина: вкл.</button><button id="wireToggle">Сетка: выкл.</button><button id="topToggle">Вид сверху</button></div><button id="resetView">Сбросить камеру</button><button id="exportRoad">Экспорт геометрии JSON</button><label class="filepick">Загрузить GPX / GeoJSON / OSM JSON<input id="gpxFile" type="file" accept=".gpx,.geojson,.json,application/gpx+xml,application/geo+json,application/json,application/xml,text/xml"></label><label class="filepick">Загрузить DEM JSON<input id="demFile" type="file" accept=".json,application/json"></label><div class="status" id="routeStatus">Сейчас используется синтетическая тестовая трасса. GPX импортируется как план маршрута; для точных высот нужен DEM.</div><div class="stats" id="stats">Расчёт геометрии…</div><div class="muted">Изменения применяются к тестовой трассе сразу.</div></div><div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
+<div class="panel"><h2>Параметры геометрии</h2><div class="control"><label for="roadWidth">Ширина асфальта</label><output id="roadWidthValue">12 м</output><input id="roadWidth" type="range" min="6" max="18" step="0.5" value="12"></div><div class="control"><label for="shoulderWidth">Общая ширина основания</label><output id="shoulderWidthValue">18 м</output><input id="shoulderWidth" type="range" min="10" max="28" step="0.5" value="18"></div><div class="control"><label for="segments">Сегментация</label><output id="segmentsValue">700</output><input id="segments" type="range" min="150" max="1400" step="50" value="700"></div><div class="toggles"><button id="terrainToggle">Рельеф: вкл.</button><button id="shoulderToggle">Обочина: вкл.</button><button id="wireToggle">Сетка: выкл.</button><button id="topToggle">Вид сверху</button></div><button id="resetView">Сбросить камеру</button><button id="exportRoad">Экспорт геометрии JSON</button><label class="filepick">Загрузить GPX / GeoJSON / OSM JSON<input id="gpxFile" type="file" accept=".gpx,.geojson,.json,application/gpx+xml,application/geo+json,application/json,application/xml,text/xml"></label><label class="filepick">Загрузить DEM JSON<input id="demFile" type="file" accept=".json,application/json"></label><div class="segment-controls"><h2>Игровой фрагмент</h2><div class="segment-fields"><label>Начало, м<input id="segmentFrom" type="number" min="0" step="10" value="5550"></label><label>Конец, м<input id="segmentTo" type="number" min="10" step="10" value="6450"></label></div><div class="segment-actions"><button id="applySegment">Показать фрагмент</button><button id="showFullRoute">Весь маршрут</button></div><div class="status" id="segmentStatus">После загрузки маршрута будет выбран участок 5 550–6 450 м.</div></div><div class="status" id="routeStatus">Сейчас используется синтетическая тестовая трасса. GPX импортируется как план маршрута; для точных высот нужен DEM.</div><div class="stats" id="stats">Расчёт геометрии…</div><div class="muted">Изменения применяются к тестовой трассе сразу.</div></div><div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
 <div class="error" id="error"></div>
 <script type="module">
 import * as THREE from 'three';
@@ -53,6 +53,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildRoadRibbon, toThreeGeometry } from './road-ribbon.mjs';
 import { parseGpx, parseGeoJsonRoute, parseOverpassRoute, projectGpxToLocal, resamplePolyline, createGridHeightSampler } from './route-import.mjs';
 import { alignRouteToTerrain } from './terrain-analysis.mjs';
+import { buildGameplaySegment } from './segment-package.mjs';
 
 const errorBox = document.getElementById('error');
 try {
@@ -92,7 +93,7 @@ try {
   scene.add(sun);
 
   // Deterministic terrain used only to validate the road/terrain layering.
-  let demData = null, demSampler = null, importedLocalRoute = null;
+  let demData = null, demSampler = null, importedLocalRoute = null, alignedRoutePoints = null;
   function syntheticTerrainHeight(x, z) {
     const ridgeA = 68 * Math.exp(-Math.pow((x + 270) / 280, 2)) * Math.exp(-Math.pow((z - 40) / 700, 2));
     const ridgeB = 52 * Math.exp(-Math.pow((x - 360) / 360, 2)) * Math.exp(-Math.pow((z + 220) / 520, 2));
@@ -288,25 +289,61 @@ try {
     link.click();
     URL.revokeObjectURL(url);
   });
+  function focusRoute(points) {
+    const center=points[Math.floor(points.length/2)];
+    controls.target.copy(center);
+    const extent=Math.max(180,...points.map(p=>p.distanceTo(center)));
+    camera.position.set(center.x+extent*1.45,center.y+extent*1.05,center.z+extent*1.45);
+    controls.update();
+  }
+  function showGameplaySegment() {
+    if (!alignedRoutePoints) return;
+    const routeLength=alignedRoutePoints.reduce((sum,p,i,a)=>i?sum+Math.hypot(p.x-a[i-1].x,p.z-a[i-1].z):0,0);
+    const from=Number($('segmentFrom').value),to=Number($('segmentTo').value);
+    const segment=buildGameplaySegment(alignedRoutePoints,{from,to,spacing:4});
+    const points=segment.points.map(p=>new THREE.Vector3(p.x,p.y??0,p.z));
+    route=new THREE.CatmullRomCurve3(points,false,'centripetal',0.35);
+    rebuildRoad();
+    rebuildMarkers();
+    focusRoute(points);
+    $('segmentStatus').textContent=
+      segment.diagnostics.segmentLength.toFixed(0)+' м · '+
+      segment.analysis.diagnostics.cornerCount+' поворотных секций · '+
+      segment.analysis.diagnostics.directionChanges+' смен направления · '+
+      segment.points.length+' станций. Исходный маршрут не изменён.';
+    $('segmentStatus').dataset.routeLength=routeLength.toFixed(1);
+  }
+  function showWholeRoute() {
+    if (!alignedRoutePoints) return;
+    const points=alignedRoutePoints.map(p=>new THREE.Vector3(p.x,p.y??0,p.z));
+    route=new THREE.CatmullRomCurve3(points,false,'centripetal',0.35);
+    rebuildRoad();
+    rebuildMarkers();
+    focusRoute(points);
+    $('segmentStatus').textContent='Показан весь маршрут · '+points.length+' станций. Исходная геометрия без игровых правок.';
+  }
   function rebuildImportedRoute() {
     if (!importedLocalRoute) return;
     const terrainProfile=alignRouteToTerrain(importedLocalRoute,terrainHeight);
-    const points=terrainProfile.points.map(p=>new THREE.Vector3(p.x,p.y,p.z));
-    route=new THREE.CatmullRomCurve3(points,false,'centripetal',0.35);
+    alignedRoutePoints=terrainProfile.points.map(p=>({x:p.x,y:p.y,z:p.z}));
+    const routeLength=alignedRoutePoints.reduce((sum,p,i,a)=>i?sum+Math.hypot(p.x-a[i-1].x,p.z-a[i-1].z):0,0);
+    const defaultFrom=routeLength>6450?5550:0;
+    const defaultTo=Math.min(routeLength,defaultFrom+900);
+    $('segmentFrom').value=String(defaultFrom);
+    $('segmentTo').value=String(defaultTo);
     const profile=terrainProfile.diagnostics;
     $('routeStatus').dataset.profile=
       'DEM/terrain '+profile.minTerrainElevation.toFixed(1)+'–'+profile.maxTerrainElevation.toFixed(1)+' м; '+
       'подъём '+profile.elevationGain.toFixed(1)+' м; спуск '+profile.elevationLoss.toFixed(1)+' м; '+
       'макс. уклон '+profile.maxAbsGradePercent.toFixed(1)+'%; '+
       (profile.usedGpxElevationProfile?'GPX-профиль применён относительно DEM':'использован только DEM-профиль');
-    rebuildRoad();
-    rebuildMarkers();
-    const center=points[Math.floor(points.length/2)];
-    controls.target.copy(center);
-    const extent=Math.max(500,...points.map(p=>p.distanceTo(center)));
-    camera.position.set(center.x+extent*1.8,center.y+extent*1.4,center.z+extent*1.8);
-    controls.update();
+    showGameplaySegment();
   }
+  $('applySegment').addEventListener('click',()=>{
+    try { showGameplaySegment(); }
+    catch(error) { $('segmentStatus').textContent='Ошибка фрагмента: '+(error?.message||String(error)); }
+  });
+  $('showFullRoute').addEventListener('click',showWholeRoute);
   function assertDemCoverage(points,dem) {
     const minX=dem.originX,minZ=dem.originZ;
     const maxX=minX+(dem.width-1)*dem.spacingX,maxZ=minZ+(dem.height-1)*dem.spacingZ;
