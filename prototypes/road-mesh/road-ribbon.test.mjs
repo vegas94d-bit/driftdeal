@@ -49,16 +49,23 @@ test("rejects invalid input and degenerate tangents",()=>{
   }),/degenerate horizontal tangent/);
 });
 
-test("follows terrain cross-slope and reports positive clearance",()=>{
+test("road cross-section ignores a 25-degree terrain slope and follows only bankAt",()=>{
+  const slope=Math.tan(25*Math.PI/180);
   const r=buildRoadRibbon({
-    curve:straightCurve(20,50),sampleHeight:(x,z)=>z*.25,
-    segments:2,roadWidth:8,shoulderWidth:12,roadClearance:.2,shoulderClearance:.1
+    curve:straightCurve(20,50),sampleHeight:(x,z)=>z*slope,
+    segments:2,roadWidth:6.5,shoulderWidth:12,roadClearance:.2,shoulderClearance:.1,
+    bankAt:()=>0,maxBankRadians:.14
   });
   const leftY=r.road.positions[1],rightY=r.road.positions[4];
-  assert.ok(leftY>50.2);
-  assert.ok(rightY<50.2);
-  assert.ok(r.diagnostics.roadMinTerrainClearance>0);
-  assert.ok(r.diagnostics.shoulderMinTerrainClearance>0);
+  assert.ok(Math.abs(leftY-rightY)<1e-6,"unbanked road must remain level across its width");
+  assert.ok(Math.abs(leftY-50.2)<1e-5);
+  const banked=buildRoadRibbon({
+    curve:straightCurve(20,50),sampleHeight:(x,z)=>z*slope,
+    segments:2,roadWidth:6.5,shoulderWidth:12,roadClearance:.2,
+    bankAt:()=>.5,maxBankRadians:.1
+  });
+  assert.ok(Math.abs(banked.diagnostics.maxAbsBankRadians-.1)<1e-9);
+  assert.ok(Math.abs((banked.road.positions[4]-banked.road.positions[1])-Math.tan(.1)*6.5)<1e-5);
 });
 
 test("estimates curvature radius for a circular route",()=>{
