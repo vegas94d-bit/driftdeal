@@ -218,7 +218,7 @@ try {
     const d = ribbons.diagnostics;
     $('stats').innerHTML =
       'Длина: <b>'+d.routeLength.toFixed(0)+' м</b><br>'+
-      'Сечений: <b>'+d.stationCount+'</b><br>'+
+      'Сечений: <b>'+d.stationCount+'</b><br>'+\n      'Пересечений маршрута: <b>'+d.selfIntersectionCount+'</b><br>'+
       'Радиус min (оценка): <b>'+d.minEstimatedRadius.toFixed(1)+' м</b><br>'+
       'Зазор асфальт/terrain: <b>'+d.roadMinTerrainClearance.toFixed(2)+' м</b><br>'+
       'Зазор обочина/terrain: <b>'+d.shoulderMinTerrainClearance.toFixed(2)+' м</b><br>'+
