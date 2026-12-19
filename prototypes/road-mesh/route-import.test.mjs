@@ -37,3 +37,9 @@ test("validates local route shape",()=>{
   assert.deepEqual(validateLocalRoute([{x:0,z:0,y:2},{x:1,z:0,y:null}]),{pointCount:2});
   assert.throws(()=>validateLocalRoute([{x:0,z:0},{x:NaN,z:1}]),/invalid x\/z/);
 });
+
+test("rejects invalid projection coordinates and infinite resampling spacing",()=>{
+  assert.throws(()=>projectGpxToLocal([{lat:NaN,lon:0},{lat:0,lon:1}]),/invalid latitude\/longitude/);
+  assert.throws(()=>resamplePolyline([{x:0,z:0},{x:1,z:0}],Infinity),/finite and positive/);
+  assert.throws(()=>resamplePolyline([{x:0,z:0},{x:NaN,z:1}],1),/invalid coordinates/);
+});
