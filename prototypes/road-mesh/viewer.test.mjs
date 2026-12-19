@@ -12,7 +12,7 @@ test("viewer has one module script and valid JavaScript syntax",()=>{
 });
 
 test("viewer references existing local modules and controls",()=>{
-  for(const name of ["road-ribbon.mjs","route-import.mjs"])
+  for(const name of ["road-ribbon.mjs","route-import.mjs","terrain-analysis.mjs"])
     assert.ok(html.includes("./"+name),"missing module reference "+name);
   for(const id of ["roadWidth","shoulderWidth","segments","terrainToggle","shoulderToggle","wireToggle","topToggle","resetView","gpxFile","demFile","exportRoad","routeStatus","stats"])
     assert.ok(html.includes('id="'+id+'"'),"missing UI control "+id);
@@ -23,5 +23,7 @@ test("terrain group is initialized before its first build and DEM coverage is ch
   const firstBuild=html.indexOf("buildTerrain();",declaration);
   assert.ok(declaration>=0&&firstBuild>declaration,"terrain group must exist before initial terrain build");
   assert.ok(html.includes("assertDemCoverage(importedLocalRoute,parsed)"),"DEM must cover the imported route");
+  assert.ok(html.includes("createGridHeightSampler(parsed,{outside:'throw'})"),"DEM extrapolation outside source coverage must be rejected");
+  assert.ok(html.includes("alignRouteToTerrain(importedLocalRoute,terrainHeight)"),"GPX road profile must be aligned to the DEM datum");
   assert.ok(html.includes("if(!demData) buildTerrain()"),"synthetic terrain should expand to imported route bounds");
 });
