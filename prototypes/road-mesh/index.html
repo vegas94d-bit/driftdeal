@@ -319,7 +319,7 @@ try {
     if(!file) return;
     try {
       const raw=await file.text();
-      const isGeoJson=/\\.(geojson|json)$/i.test(file.name);
+      const isGeoJson=/\.(geojson|json)$/i.test(file.name);
       const geographic=isGeoJson?parseGeoJsonRoute(JSON.parse(raw)):parseGpx(raw);
       const candidate=resamplePolyline(projectGpxToLocal(geographic),4);
       if(demData) assertDemCoverage(candidate,demData);
