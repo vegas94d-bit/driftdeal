@@ -56,10 +56,11 @@ test("invalid station frames and parameters are rejected",()=>{
 test("sampled runs preserve explicit boundaries for rendering beams without bridging gaps",()=>{
   const result=buildRoadsideInfrastructure({
     stations:straightStations(),
-    sampleHeight:(x,z)=>z < -2 ? -4 : 0,
+    sampleHeight:(x,z)=>z < -9 ? -4 : 0,
     terrainDrop:2,
     minSegmentLength:8
   });
+  assert.ok(result.runs.length>0,"fixture must produce a real exposed-drop run");
   assert.equal(result.runs.length,result.diagnostics.runCount);
   assert.ok(result.runs.every(run=>run.points.length>=2));
   assert.deepEqual(result.rails,result.runs.flatMap(run=>run.points));
