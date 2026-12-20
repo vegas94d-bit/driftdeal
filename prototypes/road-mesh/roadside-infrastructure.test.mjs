@@ -51,3 +51,19 @@ test("invalid station frames and parameters are rejected",()=>{
   const invalid=straightStations();invalid[3].tx=NaN;
   assert.throws(()=>buildRoadsideInfrastructure({stations:invalid,sampleHeight:()=>0}),/finite/);
 });
+
+
+test("sampled runs preserve explicit boundaries for rendering beams without bridging gaps",()=>{
+  const result=buildRoadsideInfrastructure({
+    stations:straightStations(),
+    sampleHeight:(x,z)=>z < -2 ? -4 : 0,
+    terrainDrop:2,
+    minSegmentLength:8
+  });
+  assert.equal(result.runs.length,result.diagnostics.runCount);
+  assert.ok(result.runs.every(run=>run.points.length>=2));
+  assert.deepEqual(result.rails,result.runs.flatMap(run=>run.points));
+  assert.ok(result.runs.every(run=>run.points.every(p=>p.runId>=0&&p.side===run.side)));
+  for(const run of result.runs)
+    assert.ok(run.points.slice(1).every((p,i)=>p.runId===run.points[i].runId));
+});
