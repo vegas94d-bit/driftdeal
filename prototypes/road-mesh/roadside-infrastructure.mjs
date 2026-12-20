@@ -45,16 +45,18 @@ export function buildRoadsideInfrastructure({
     }
     if(current.length>=2&&distance(current[0],current[current.length-1])>=minSegmentLength)runs.push(current);
   }
-  const rails=[];
-  for(const run of runs){
+  const sampledRuns=runs.map((run,runId)=>{
     const length=run.reduce((sum,p,i)=>i?sum+distance(run[i-1],p):0,0),count=Math.max(2,Math.ceil(length/postSpacing)+1);
+    const points=[];
     for(let i=0;i<count;i++){
       const target=length*i/(count-1);let walked=0,segment=1;
       while(segment<run.length-1&&walked+distance(run[segment-1],run[segment])<target){walked+=distance(run[segment-1],run[segment]);segment++;}
       const a=run[segment-1],b=run[segment],span=distance(a,b),t=span>1e-8?Math.max(0,Math.min(1,(target-walked)/span)):0;
       const x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t,y=a.y+(b.y-a.y)*t,dx=b.x-a.x,dz=b.z-a.z,dl=Math.hypot(dx,dz)||1;
-      rails.push({x,y,z,postY:y-beamHeight+0.45,tx:dx/dl,tz:dz/dl,side:a.side});
+      points.push({x,y,z,postY:y-beamHeight+0.45,tx:dx/dl,tz:dz/dl,side:a.side,runId});
     }
-  }
-  return {rails,diagnostics:{candidateCount:candidates.length,railSampleCount:rails.length,runCount:runs.length,outerBendSamples,exposedSamples,postSpacing,bendRadius,terrainDrop}};
+    return {side:run[0].side,points};
+  });
+  const rails=sampledRuns.flatMap(run=>run.points);
+  return {rails,runs:sampledRuns,diagnostics:{candidateCount:candidates.length,railSampleCount:rails.length,runCount:runs.length,outerBendSamples,exposedSamples,postSpacing,bendRadius,terrainDrop}};
 }
