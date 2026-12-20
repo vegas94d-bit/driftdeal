@@ -77,3 +77,10 @@ test("viewer renders gameplay-aware guardrails with instanced posts and beams",(
   assert.ok(html.includes('id="guardrailToggle"')&&html.includes('id="guardrailStatus"'),"viewer must expose guardrail visibility and diagnostics");
   assert.ok(html.includes("rebuildGuardrails();"),"guardrails must rebuild when road geometry changes");
 });
+
+
+test("guardrail posts adapt to local terrain height instead of floating above exposed drops",()=>{
+  assert.ok(html.includes("const groundY = terrainHeight(p.x, p.z)"),"post base must sample the local terrain");
+  assert.ok(html.includes("const postHeight = Math.max(0.35, p.y - groundY + 0.12)"),"post height must bridge from terrain to rail level");
+  assert.ok(html.includes("dummy.scale.set(1, postHeight / 0.9, 1)"),"post instance scale must use computed terrain clearance");
+});
