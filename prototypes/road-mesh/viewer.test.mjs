@@ -66,3 +66,14 @@ test("viewer builds and toggles a deterministic instanced forest around the acti
     "viewer must expose forest visibility and placement diagnostics");
   assert.ok(html.includes("rebuildForest();"),"forest must rebuild with route and road-width changes");
 });
+
+
+test("viewer renders gameplay-aware guardrails with instanced posts and beams",()=>{
+  assert.ok(html.includes("./roadside-infrastructure.mjs"),"viewer must import the guardrail placement core");
+  assert.ok(html.includes("function rebuildGuardrails()"),"viewer must rebuild roadside infrastructure with the active route");
+  assert.ok(html.includes("new THREE.InstancedMesh(geometry, material, postItems.length)"),"posts must be instanced");
+  assert.ok(html.includes("new THREE.InstancedMesh(geometry, material, beamItems.length)"),"beam segments must be instanced");
+  assert.ok(html.includes("for (const run of result.runs)"),"beams must be generated per run to avoid bridging gaps");
+  assert.ok(html.includes('id="guardrailToggle"')&&html.includes('id="guardrailStatus"'),"viewer must expose guardrail visibility and diagnostics");
+  assert.ok(html.includes("rebuildGuardrails();"),"guardrails must rebuild when road geometry changes");
+});
