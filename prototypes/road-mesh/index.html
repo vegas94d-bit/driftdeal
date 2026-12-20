@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Driftdeal — 3D road surface prototype</title>
+<style>
+  :root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+  *{box-sizing:border-box}
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101615;color:#e8ece8}
+  canvas{display:block;width:100%;height:100%}
+  .hud{position:fixed;left:20px;top:18px;max-width:min(440px,calc(100vw - 40px));padding:14px 16px;background:rgba(9,15,14,.82);border:1px solid rgba(220,235,220,.13);border-radius:12px;backdrop-filter:blur(12px);pointer-events:none}
+  .eyebrow{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#b9c5b9}
+  h1{font-size:17px;font-weight:650;margin:5px 0 7px}
+  p{font-size:12px;line-height:1.5;color:#aab7ad;margin:0}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:11px;font-size:10px;color:#c4cec5}
+  .key{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+  .note{position:fixed;right:18px;bottom:16px;padding:8px 11px;background:rgba(9,15,14,.72);border:1px solid rgba(220,235,220,.1);border-radius:8px;color:#aab7ad;font-size:11px}
+  .error{position:fixed;inset:auto 16px 58px 16px;padding:12px;background:#401d1b;color:#ffe1dc;border-radius:8px;display:none;z-index:5}
+  .panel{position:fixed;right:18px;top:18px;width:270px;max-height:calc(100vh - 36px);overflow:auto;padding:13px 14px;background:rgba(9,15,14,.86);border:1px solid rgba(220,235,220,.13);border-radius:12px;backdrop-filter:blur(12px);font-size:11px}.segment-controls{border-top:1px solid #455047;margin-top:10px;padding-top:10px}.segment-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.segment-fields label{display:grid;gap:4px;color:#b9c5b9}.segment-fields input{width:100%;min-width:0;background:#18211d;color:#e8ece8;border:1px solid #536159;border-radius:6px;padding:6px;font:inherit}.segment-actions{display:flex;gap:6px}.segment-actions button{flex:1}
+  .panel h2{font-size:12px;margin:0 0 10px;letter-spacing:.08em;text-transform:uppercase}
+  .control{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;margin:9px 0}
+  .control input[type=range]{grid-column:1/3;width:100%;accent-color:#b9c5b9}
+  .toggles{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}
+  button{background:#26322d;color:#e8ece8;border:1px solid #536159;border-radius:7px;padding:7px 9px;font:inherit;cursor:pointer}
+  button:hover{background:#35453d}
+  .stats{border-top:1px solid #455047;padding-top:9px;margin-top:10px;color:#c0cabe;line-height:1.6}
+  .muted{color:#91a096;font-size:10px}
+  .filepick{display:block;margin:10px 0 5px}
+  .filepick input{width:100%;font-size:10px;color:#b9c5b9}
+  .status{font-size:10px;color:#b9c5b9;line-height:1.4;margin-top:6px}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div class="hud">
+  <div class="eyebrow">DRIFTDEAL · GEOMETRY LAB · DD-01</div>
+  <h1>Дорожное полотно отдельным слоем</h1>
+  <p>Тестовая синтетическая трасса. Сетка дороги строится по сплайну и лежит поверх отдельной сетки рельефа. Это проверка способа построения, не геометрия Большого Ахуна.</p>
+  <div class="legend">
+    <span><i class="key" style="background:#424846"></i>асфальт</span>
+    <span><i class="key" style="background:#8c8875"></i>обочина</span>
+    <span><i class="key" style="background:#52634f"></i>рельеф</span>
+  </div>
+</div>
+<div class="panel"><h2>Параметры геометрии</h2><div class="control"><label for="roadWidth">Ширина асфальта</label><output id="roadWidthValue">12 м</output><input id="roadWidth" type="range" min="6" max="18" step="0.5" value="12"></div><div class="control"><label for="shoulderWidth">Общая ширина основания</label><output id="shoulderWidthValue">18 м</output><input id="shoulderWidth" type="range" min="10" max="28" step="0.5" value="18"></div><div class="control"><label for="segments">Сегментация</label><output id="segmentsValue">700</output><input id="segments" type="range" min="150" max="1400" step="50" value="700"></div><div class="toggles"><button id="terrainToggle">Рельеф: вкл.</button><button id="forestToggle">Лес: вкл.</button><button id="shoulderToggle">Обочина: вкл.</button><button id="wireToggle">Сетка: выкл.</button><button id="topToggle">Вид сверху</button></div><button id="resetView">Сбросить камеру</button><button id="exportRoad">Экспорт геометрии JSON</button><label class="filepick">Загрузить GPX / GeoJSON / OSM JSON<input id="gpxFile" type="file" accept=".gpx,.geojson,.json,application/gpx+xml,application/geo+json,application/json,application/xml,text/xml"></label><label class="filepick">Загрузить DEM JSON<input id="demFile" type="file" accept=".json,application/json"></label><div class="segment-controls"><h2>Игровой фрагмент</h2><div class="segment-fields"><label>Начало, м<input id="segmentFrom" type="number" min="0" step="10" value="5550"></label><label>Конец, м<input id="segmentTo" type="number" min="10" step="10" value="6450"></label></div><div class="segment-actions"><button id="applySegment">Показать фрагмент</button><button id="showFullRoute">Весь маршрут</button></div><div class="status" id="segmentStatus">После загрузки маршрута будет выбран участок 5 550–6 450 м.</div><div class="status" id="forestStatus">Лес: ожидает построения.</div></div><div class="status" id="routeStatus">Сейчас используется синтетическая тестовая трасса. GPX импортируется как план маршрута; для точных высот нужен DEM.</div><div class="stats" id="stats">Расчёт геометрии…</div><div class="muted">Изменения применяются к тестовой трассе сразу.</div></div><div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
+<div class="error" id="error"></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { buildRoadRibbon, toThreeGeometry } from './road-ribbon.mjs';
+import { parseGpx, parseGeoJsonRoute, parseOverpassRoute, projectGpxToLocal, resamplePolyline, createGridHeightSampler } from './route-import.mjs';
+import { alignRouteToTerrain } from './terrain-analysis.mjs';
+import { buildGameplaySegment } from './segment-package.mjs';
+import { buildGradedTerrainMesh, toThreeTerrainGeometry } from './terrain-mesh.mjs';
+import { buildForestPlacements } from './scene-dressing.mjs';
+
+const errorBox = document.getElementById('error');
+try {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x9aa59a);
+  scene.fog = new THREE.Fog(0x9aa59a, 900, 2600);
+
+  const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 50000);
+  const defaultCamera = new THREE.Vector3(520, 430, 690);
+  camera.position.copy(defaultCamera);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  document.body.appendChild(renderer.domElement);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 40, 0);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.maxPolarAngle = Math.PI * 0.48;
+  controls.minDistance = 90;
+  controls.maxDistance = 20000;
+
+  scene.add(new THREE.HemisphereLight(0xdce7df, 0x4c5548, 2.0));
+  const sun = new THREE.DirectionalLight(0xffefd7, 2.4);
+  sun.position.set(-360, 700, 260);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -900;
+  sun.shadow.camera.right = 900;
+  sun.shadow.camera.top = 900;
+  sun.shadow.camera.bottom = -900;
+  scene.add(sun);
+
+  // Deterministic terrain used only to validate the road/terrain layering.
+  let demData = null, demSampler = null, importedLocalRoute = null, alignedRoutePoints = null;
+  function syntheticTerrainHeight(x, z) {
+    const ridgeA = 68 * Math.exp(-Math.pow((x + 270) / 280, 2)) * Math.exp(-Math.pow((z - 40) / 700, 2));
+    const ridgeB = 52 * Math.exp(-Math.pow((x - 360) / 360, 2)) * Math.exp(-Math.pow((z + 220) / 520, 2));
+    const broad = 24 * Math.sin(x * 0.0024 + z * 0.0011) + 17 * Math.cos(z * 0.0031 - x * 0.0014);
+    const detail = 5 * Math.sin(x * 0.013) * Math.cos(z * 0.011);
+    return ridgeA + ridgeB + broad + detail;
+  }
+  function terrainHeight(x,z) { return demSampler ? demSampler(x,z) : syntheticTerrainHeight(x,z); }
+
+  function buildTerrain() {
+    for (const child of terrainGroup.children) { child.geometry?.dispose(); child.material?.dispose(); }
+    terrainGroup.clear();
+    const routeBounds = !demData && importedLocalRoute ? {
+      minX:Math.min(...importedLocalRoute.map(p=>p.x))-250,
+      maxX:Math.max(...importedLocalRoute.map(p=>p.x))+250,
+      minZ:Math.min(...importedLocalRoute.map(p=>p.z))-250,
+      maxZ:Math.max(...importedLocalRoute.map(p=>p.z))+250
+    } : null;
+    const width = demData ? (demData.width-1)*demData.spacingX : routeBounds ? routeBounds.maxX-routeBounds.minX : 1800;
+    const depth = demData ? (demData.height-1)*demData.spacingZ : routeBounds ? routeBounds.maxZ-routeBounds.minZ : 1500;
+    const originX = demData ? demData.originX : routeBounds ? routeBounds.minX : -width/2;
+    const originZ = demData ? demData.originZ : routeBounds ? routeBounds.minZ : -depth/2;
+    const nx = demData ? Math.min(300,demData.width-1) : routeBounds ? Math.min(300,Math.max(180,Math.ceil(width/10))) : 180;
+    const nz = demData ? Math.min(300,demData.height-1) : routeBounds ? Math.min(300,Math.max(150,Math.ceil(depth/10))) : 150;
+    const positions = [], colors = [], indices = [];
+    const low = new THREE.Color(0x354637);
+    const mid = new THREE.Color(0x596a51);
+    const high = new THREE.Color(0x7c8068);
+    for (let iz = 0; iz <= nz; iz++) {
+      const z = originZ + depth * iz / nz;
+      for (let ix = 0; ix <= nx; ix++) {
+        const x = originX + width * ix / nx;
+        const y = terrainHeight(x, z);
+        positions.push(x, y, z);
+        const t = THREE.MathUtils.clamp((y + 10) / 145, 0, 1);
+        const c = t < 0.55 ? low.clone().lerp(mid, t / 0.55) : mid.clone().lerp(high, (t - 0.55) / 0.45);
+        colors.push(c.r, c.g, c.b);
+        if (ix < nx && iz < nz) {
+          const a = iz * (nx + 1) + ix;
+          const b = a + 1;
+          const c0 = a + nx + 1;
+          const d = c0 + 1;
+          indices.push(a, c0, b, b, c0, d);
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+    const mesh = new THREE.Mesh(g, m);
+    mesh.receiveShadow = true;
+    terrainGroup.add(mesh);
+  }
+
+  // Build a DEM-backed, road-graded terrain tile around the currently visible road.
+  // Crop first: the grading solver compares terrain vertices against route stations.
+  function buildGradedTerrain() {
+    if (!demData || !currentRibbons?.stations?.length) return false;
+    const stations = currentRibbons.stations;
+    const margin = 65;
+    const minX = Math.min(...stations.map(p=>p.x))-margin;
+    const maxX = Math.max(...stations.map(p=>p.x))+margin;
+    const minZ = Math.min(...stations.map(p=>p.z))-margin;
+    const maxZ = Math.max(...stations.map(p=>p.z))+margin;
+    const col0 = Math.max(0, Math.floor((minX-demData.originX)/demData.spacingX));
+    const row0 = Math.max(0, Math.floor((minZ-demData.originZ)/demData.spacingZ));
+    const col1 = Math.min(demData.width-1, Math.ceil((maxX-demData.originX)/demData.spacingX));
+    const row1 = Math.min(demData.height-1, Math.ceil((maxZ-demData.originZ)/demData.spacingZ));
+    const columns = col1-col0+1, rows = row1-row0+1;
+    if (columns < 2 || rows < 2) throw new Error('DEM crop is too small for the selected road segment');
+    const values = new Array(columns*rows);
+    for(let row=0;row<rows;row++)
+      for(let column=0;column<columns;column++)
+        values[row*columns+column]=demData.values[(row0+row)*demData.width+col0+column];
+    const meshData = buildGradedTerrainMesh({
+      originX:demData.originX+col0*demData.spacingX,
+      originZ:demData.originZ+row0*demData.spacingZ,
+      columns,rows,spacingX:demData.spacingX,spacingZ:demData.spacingZ,
+      elevations:values,stations,
+      foundationHalfWidth:Math.max(...stations.map(s=>s.shoulderW/2)),
+      refineFactor:Math.min(2,Math.max(1,Math.floor(12/Math.max(demData.spacingX,demData.spacingZ)))),
+      maxDistance:60
+    });
+    for(const child of terrainGroup.children){
+      child.geometry?.dispose();
+      if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());
+      else child.material?.dispose();
+    }
+    terrainGroup.clear();
+    const colors=[];
+    const low=new THREE.Color(0x354637),mid=new THREE.Color(0x596a51),high=new THREE.Color(0x7c8068);
+    for(let i=1;i<meshData.positions.length;i+=3){
+      const t=THREE.MathUtils.clamp((meshData.positions[i]+10)/145,0,1);
+      const color=t<.55?low.clone().lerp(mid,t/.55):mid.clone().lerp(high,(t-.55)/.45);
+      colors.push(color.r,color.g,color.b);
+    }
+    const geometry=toThreeTerrainGeometry(THREE,meshData);
+    geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+    const terrain=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0}));
+    terrain.receiveShadow=true;
+    terrainGroup.add(terrain);
+    $('routeStatus').dataset.grading=
+      'DEM terrain '+columns+'×'+rows+' узлов · '+meshData.diagnostics.vertexCount.toLocaleString('ru-RU')+
+      ' вершин · выемка до '+meshData.grading.maxCut.toFixed(2)+' м · насыпь до '+
+      meshData.grading.maxFill.toFixed(2)+' м · изменено '+meshData.grading.changedSampleCount+' узлов';
+    return true;
+  }
+
+  // Instanced, deterministic forest dressing. Trees are excluded from the road base
+  // plus a recovery margin, and rejected on steep slopes.
+  function rebuildForest() {
+    if (!currentRibbons?.stations?.length) return;
+    for (const child of forestGroup.children) {
+      child.geometry?.dispose();
+      child.material?.dispose();
+    }
+    forestGroup.clear();
+    const stations = currentRibbons.stations;
+    const bounds = demData ? {
+      minX: demData.originX + 2 * demData.spacingX,
+      maxX: demData.originX + (demData.width - 3) * demData.spacingX,
+      minZ: demData.originZ + 2 * demData.spacingZ,
+      maxZ: demData.originZ + (demData.height - 3) * demData.spacingZ
+    } : null;
+    const forest = buildForestPlacements({
+      stations,
+      sampleHeight: terrainHeight,
+      bounds,
+      spacing: demData ? Math.max(14, Math.min(24, Math.max(demData.spacingX, demData.spacingZ) * 2)) : 18,
+      roadClearance: 9,
+      margin: 115,
+      seed: 20261220,
+      density: 0.76,
+      maxSlope: 0.95
+    });
+    const count = forest.placements.length;
+    if (count) {
+      const trunkGeometry = new THREE.CylinderGeometry(0.28, 0.42, 3.1, 5);
+      const crownLowerGeometry = new THREE.ConeGeometry(2.8, 6.2, 6);
+      const crownUpperGeometry = new THREE.ConeGeometry(2.15, 5.2, 6);
+      const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x514536, roughness: 1 });
+      const crownMaterial = new THREE.MeshStandardMaterial({ color: 0x314b35, roughness: 1 });
+      const upperMaterial = new THREE.MeshStandardMaterial({ color: 0x3e5b3e, roughness: 1 });
+      const trunks = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, count);
+      const lower = new THREE.InstancedMesh(crownLowerGeometry, crownMaterial, count);
+      const upper = new THREE.InstancedMesh(crownUpperGeometry, upperMaterial, count);
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < count; i++) {
+        const tree = forest.placements[i], scale = tree.scale;
+        dummy.rotation.set(0, tree.rotation, 0);
+        dummy.scale.set(scale, scale, scale);
+        dummy.position.set(tree.x, tree.y + 1.55 * scale, tree.z);
+        dummy.updateMatrix();
+        trunks.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(tree.x, tree.y + 4.0 * scale, tree.z);
+        dummy.updateMatrix();
+        lower.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(tree.x, tree.y + 7.0 * scale, tree.z);
+        dummy.updateMatrix();
+        upper.setMatrixAt(i, dummy.matrix);
+        const tint = new THREE.Color().setHSL(0.30 + tree.tint * 0.018, 0.25 + tree.tint * 0.12, 0.19 + tree.tint * 0.055);
+        lower.setColorAt(i, tint);
+        upper.setColorAt(i, tint.clone().multiplyScalar(1.13));
+      }
+      for (const mesh of [trunks, lower, upper]) {
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        forestGroup.add(mesh);
+      }
+    }
+    $('forestStatus').textContent =
+      'Лес: ' + count.toLocaleString('ru-RU') + ' деревьев · исключено у дороги ' +
+      forest.diagnostics.rejectedRoad + ' · крутые склоны ' + forest.diagnostics.rejectedSlope +
+      ' · seed ' + forest.diagnostics.seed + '.';
+  }
+
+  function makeTestCenterline() {
+    // Deliberately synthetic: a sequence of linked bends and one hairpin.
+    const coords = [
+      [-610, 0, 510], [-470, 0, 420], [-330, 0, 300], [-210, 0, 130],
+      [-250, 0, -30], [-410, 0, -150], [-390, 0, -330], [-220, 0, -430],
+      [20, 0, -420], [240, 0, -300], [320, 0, -110], [190, 0, 40],
+      [10, 0, 130], [70, 0, 300], [260, 0, 430], [470, 0, 460],
+      [610, 0, 350]
+    ].map(([x,,z]) => new THREE.Vector3(x, terrainHeight(x,z) + 2.0, z));
+    return new THREE.CatmullRomCurve3(coords, false, 'centripetal', 0.35);
+  }
+
+
+  const terrainGroup = new THREE.Group();
+  scene.add(terrainGroup);
+  const forestGroup = new THREE.Group();
+  scene.add(forestGroup);
+  buildTerrain();
+  let route = makeTestCenterline();
+
+  // Live geometry controls rebuild only the road layers; terrain and route remain stable.
+  const roadGroup = new THREE.Group();
+  scene.add(roadGroup);
+  let roadMesh, shoulderMesh, currentRibbons = null;
+  let wireframe = false;
+  const $ = id => document.getElementById(id);
+  const widthInput = $('roadWidth'), shoulderInput = $('shoulderWidth'), segmentsInput = $('segments');
+
+  function rebuildRoad() {
+    const roadWidth = Number(widthInput.value);
+    const shoulderWidth = Math.max(roadWidth, Number(shoulderInput.value));
+    if (shoulderWidth !== Number(shoulderInput.value)) shoulderInput.value = String(shoulderWidth);
+    const ribbons = buildRoadRibbon({
+      curve: route, sampleHeight: terrainHeight,
+      segments: Number(segmentsInput.value), roadWidth, shoulderWidth,
+      roadClearance: 0.24, shoulderClearance: 0.12,
+      bankAt: (u) => {
+        const eps = 0.002;
+        const before = route.getTangentAt(Math.max(0, u - eps)).normalize();
+        const after = route.getTangentAt(Math.min(1, u + eps)).normalize();
+        const angle = Math.atan2(before.x * after.z - before.z * after.x,
+                                 before.x * after.x + before.z * after.z);
+        const distance = route.getPointAt(Math.min(1, u + eps))
+          .distanceTo(route.getPointAt(Math.max(0, u - eps)));
+        const curvature = distance > 1e-5 ? angle / distance : 0;
+        return -Math.atan(curvature * 14);
+      }
+    });
+    for (const child of roadGroup.children) {
+      child.geometry?.dispose();
+      if (Array.isArray(child.material)) child.material.forEach(m=>m.dispose());
+      else child.material?.dispose();
+    }
+    roadGroup.clear();
+    currentRibbons = ribbons;
+    shoulderMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.shoulder),
+      new THREE.MeshStandardMaterial({color:0x898675,roughness:1,side:THREE.DoubleSide,wireframe}));
+    roadMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.road),
+      new THREE.MeshStandardMaterial({color:0x353b3b,roughness:.96,metalness:.02,side:THREE.DoubleSide,wireframe}));
+    shoulderMesh.receiveShadow = roadMesh.receiveShadow = true;
+    roadMesh.castShadow = true;
+    roadGroup.add(shoulderMesh,roadMesh);
+    for (const edge of [ribbons.road.leftEdge,ribbons.road.rightEdge]) {
+      roadGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(edge),
+        new THREE.LineBasicMaterial({color:0xc6bda1,transparent:true,opacity:.72})));
+    }
+    $('roadWidthValue').textContent = roadWidth.toFixed(1)+' м';
+    $('shoulderWidthValue').textContent = shoulderWidth.toFixed(1)+' м';
+    $('segmentsValue').textContent = String(Number(segmentsInput.value));
+    const d = ribbons.diagnostics;
+    $('stats').innerHTML =
+      'Длина: <b>'+d.routeLength.toFixed(0)+' м</b><br>'+
+      'Сечений: <b>'+d.stationCount+'</b><br>'+
+      'Пересечений центра: <b>'+d.selfIntersectionCount+'</b><br>'+
+      'Пересечений краёв/складок: <b>'+d.offsetIntersectionCount+'</b><br>'+
+      'Макс. уклон: <b>'+d.maxAbsGradePercent.toFixed(1)+'%</b><br>'+
+      'Радиус min (оценка): <b>'+d.minEstimatedRadius.toFixed(1)+' м</b><br>'+
+      'Зазор асфальт/terrain: <b>'+d.roadMinTerrainClearance.toFixed(2)+' м</b><br>'+
+      'Зазор обочина/terrain: <b>'+d.shoulderMinTerrainClearance.toFixed(2)+' м</b><br>'+
+      'Ширина: <b>'+d.minRoadWidth.toFixed(1)+'–'+d.maxRoadWidth.toFixed(1)+' м</b><br>'+
+      'Вершин дорожного слоя: <b>'+d.roadVertexCount.toLocaleString('ru-RU')+'</b>';
+  }
+  rebuildRoad();
+  rebuildForest();
+  widthInput.addEventListener('input',()=>{rebuildRoad();rebuildForest();});
+  shoulderInput.addEventListener('input',()=>{rebuildRoad();rebuildForest();});
+  segmentsInput.addEventListener('input',()=>{rebuildRoad();rebuildForest();});
+  $('forestToggle').addEventListener('click',e=>{
+    forestGroup.visible=!forestGroup.visible;
+    e.currentTarget.textContent='Лес: '+(forestGroup.visible?'вкл.':'выкл.');
+  });
+  $('terrainToggle').addEventListener('click',e=>{
+    terrainGroup.visible=!terrainGroup.visible;
+    e.currentTarget.textContent='Рельеф: '+(terrainGroup.visible?'вкл.':'выкл.');
+  });
+  $('shoulderToggle').addEventListener('click',e=>{
+    shoulderMesh.visible=!shoulderMesh.visible;
+    e.currentTarget.textContent='Обочина: '+(shoulderMesh.visible?'вкл.':'выкл.');
+  });
+  $('wireToggle').addEventListener('click',e=>{
+    wireframe=!wireframe;
+    [roadMesh,shoulderMesh].forEach(m=>m.material.wireframe=wireframe);
+    e.currentTarget.textContent='Сетка: '+(wireframe?'вкл.':'выкл.');
+  });
+  $('topToggle').addEventListener('click',()=>{
+    camera.position.set(0,1250,0.01);
+    controls.target.set(0,25,0);
+    controls.update();
+  });
+  $('resetView').addEventListener('click',()=>{
+    camera.position.copy(defaultCamera);
+    controls.target.set(0,40,0);
+    controls.update();
+  });
+  $('exportRoad').addEventListener('click',()=>{
+    if(!currentRibbons) return;
+    const payload={
+      schema:'driftdeal.road-mesh.v1',
+      units:'meters',
+      coordinateSystem:'local-metric-x-east-z-south',
+      source:importedLocalRoute?'gpx':'synthetic-test-route',
+      stations:currentRibbons.stations.map(s=>({
+        x:s.x,y:s.y,z:s.z,distance:s.distance,
+        roadWidth:s.roadW,baseWidth:s.shoulderW,bankRadians:s.bank
+      })),
+      road:{
+        positions:Array.from(currentRibbons.road.positions),
+        uvs:Array.from(currentRibbons.road.uvs),
+        indices:Array.from(currentRibbons.road.indices)
+      },
+      shoulder:{
+        positions:Array.from(currentRibbons.shoulder.positions),
+        uvs:Array.from(currentRibbons.shoulder.uvs),
+        indices:Array.from(currentRibbons.shoulder.indices)
+      },
+      diagnostics:currentRibbons.diagnostics
+    };
+    const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement('a');
+    link.href=url;
+    link.download='driftdeal-road-mesh.json';
+    link.click();
+    URL.revokeObjectURL(url);
+  });
+  function focusRoute(points) {
+    const center=points[Math.floor(points.length/2)];
+    controls.target.copy(center);
+    const extent=Math.max(180,...points.map(p=>p.distanceTo(center)));
+    camera.position.set(center.x+extent*1.45,center.y+extent*1.05,center.z+extent*1.45);
+    controls.update();
+  }
+  function showGameplaySegment() {
+    if (!alignedRoutePoints) return;
+    const routeLength=alignedRoutePoints.reduce((sum,p,i,a)=>i?sum+Math.hypot(p.x-a[i-1].x,p.z-a[i-1].z):0,0);
+    const from=Number($('segmentFrom').value),to=Number($('segmentTo').value);
+    const segment=buildGameplaySegment(alignedRoutePoints,{from,to,spacing:4});
+    const points=segment.points.map(p=>new THREE.Vector3(p.x,p.y??0,p.z));
+    route=new THREE.CatmullRomCurve3(points,false,'centripetal',0.35);
+    rebuildRoad();
+    if(demData) buildGradedTerrain();
+    rebuildForest();
+    rebuildMarkers();
+    focusRoute(points);
+    $('segmentStatus').textContent=
+      segment.diagnostics.segmentLength.toFixed(0)+' м · '+
+      segment.analysis.diagnostics.cornerCount+' поворотных секций · '+
+      segment.analysis.diagnostics.directionChanges+' смен направления · '+
+      segment.points.length+' станций. Исходный маршрут не изменён.';
+    $('segmentStatus').dataset.routeLength=routeLength.toFixed(1);
+  }
+  function showWholeRoute() {
+    if (!alignedRoutePoints) return;
+    const points=alignedRoutePoints.map(p=>new THREE.Vector3(p.x,p.y??0,p.z));
+    route=new THREE.CatmullRomCurve3(points,false,'centripetal',0.35);
+    rebuildRoad();
+    if(demData) buildGradedTerrain();
+    rebuildMarkers();
+    focusRoute(points);
+    $('segmentStatus').textContent='Показан весь маршрут · '+points.length+' станций. Исходная геометрия без игровых правок.';
+  }
+  function rebuildImportedRoute() {
+    if (!importedLocalRoute) return;
+    const terrainProfile=alignRouteToTerrain(importedLocalRoute,terrainHeight);
+    alignedRoutePoints=terrainProfile.points.map(p=>({x:p.x,y:p.y,z:p.z}));
+    const routeLength=alignedRoutePoints.reduce((sum,p,i,a)=>i?sum+Math.hypot(p.x-a[i-1].x,p.z-a[i-1].z):0,0);
+    const defaultFrom=routeLength>6450?5550:0;
+    const defaultTo=Math.min(routeLength,defaultFrom+900);
+    $('segmentFrom').value=String(defaultFrom);
+    $('segmentTo').value=String(defaultTo);
+    const profile=terrainProfile.diagnostics;
+    $('routeStatus').dataset.profile=
+      'DEM/terrain '+profile.minTerrainElevation.toFixed(1)+'–'+profile.maxTerrainElevation.toFixed(1)+' м; '+
+      'подъём '+profile.elevationGain.toFixed(1)+' м; спуск '+profile.elevationLoss.toFixed(1)+' м; '+
+      'макс. уклон '+profile.maxAbsGradePercent.toFixed(1)+'%; '+
+      (profile.usedGpxElevationProfile?'GPX-профиль применён относительно DEM':'использован только DEM-профиль');
+    showGameplaySegment();
+  }
+  $('applySegment').addEventListener('click',()=>{
+    try { showGameplaySegment(); }
+    catch(error) { $('segmentStatus').textContent='Ошибка фрагмента: '+(error?.message||String(error)); }
+  });
+  $('showFullRoute').addEventListener('click',showWholeRoute);
+  function assertDemCoverage(points,dem) {
+    const minX=dem.originX,minZ=dem.originZ;
+    const maxX=minX+(dem.width-1)*dem.spacingX,maxZ=minZ+(dem.height-1)*dem.spacingZ;
+    const margin=Math.max(Number(shoulderInput.value)/2+2,Number(widthInput.value)/2+2);
+    if(points.some(p=>p.x-margin<minX||p.x+margin>maxX||p.z-margin<minZ||p.z+margin>maxZ))
+      throw new Error('DEM не покрывает весь маршрут с запасом под обочины. Проверьте начало координат и размер карты.');
+  }
+  $('gpxFile').addEventListener('change',async event=>{
+    const file=event.target.files?.[0];
+    if(!file) return;
+    try {
+      const raw=await file.text();
+      const isJson=/\.(geojson|json)$/i.test(file.name);
+      const parsed=isJson?JSON.parse(raw):null;
+      const isOverpass=Boolean(parsed&&Array.isArray(parsed.elements));
+      const isGeoJson=isJson&&!isOverpass;
+      const geographic=isOverpass?parseOverpassRoute(parsed):isGeoJson?parseGeoJsonRoute(parsed):parseGpx(raw);
+      const candidate=resamplePolyline(projectGpxToLocal(geographic),4);
+      if(demData) assertDemCoverage(candidate,demData);
+      importedLocalRoute=candidate;
+      if(!demData) buildTerrain();
+      rebuildImportedRoute();
+      $('routeStatus').textContent=(isOverpass?'OpenStreetMap/Overpass':isGeoJson?'GeoJSON':'GPX')+': '+geographic.length+' исходных точек; длина '+importedLocalRoute[importedLocalRoute.length-1].distance.toFixed(0)+' м. '+$('routeStatus').dataset.profile+'.';
+    } catch(error) {
+      $('routeStatus').textContent='Ошибка GPX: '+(error?.message||String(error));
+    }
+  });
+  $('demFile').addEventListener('change',async event=>{
+    const file=event.target.files?.[0];
+    if(!file) return;
+    try {
+      if(!importedLocalRoute) throw new Error('Сначала загрузите GPX, чтобы DEM и маршрут использовали одно начало координат.');
+      const parsed=JSON.parse(await file.text());
+      const sampler=createGridHeightSampler(parsed,{outside:'throw'});
+      if(!Number.isFinite(parsed.originX)||!Number.isFinite(parsed.originZ)) throw new Error('DEM должен содержать originX и originZ');
+      assertDemCoverage(importedLocalRoute,parsed);
+      demData=parsed;
+      demSampler=sampler;
+      buildTerrain();
+      if(importedLocalRoute) rebuildImportedRoute(); else rebuildRoad();
+      $('routeStatus').textContent='DEM загружен: '+parsed.width+' × '+parsed.height+' узлов; шаг '+parsed.spacingX+' × '+parsed.spacingZ+' м. '+$('routeStatus').dataset.profile+'. '+($('routeStatus').dataset.grading||'').replaceAll('·',';')+'. За пределами DEM экстраполяция запрещена.';
+    } catch(error) {
+      $('routeStatus').textContent='Ошибка DEM: '+(error?.message||String(error));
+    }
+  });
+
+  const markerGroup = new THREE.Group();
+  scene.add(markerGroup);
+  function marker(u, color) {
+    const p = route.getPointAt(u);
+    const marker = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.2, 2.2, 16, 12),
+      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.12 })
+    );
+    marker.position.set(p.x, p.y + 9, p.z);
+    marker.castShadow = true;
+    markerGroup.add(marker);
+  }
+  function rebuildMarkers() {
+    for (const child of markerGroup.children) { child.geometry?.dispose(); child.material?.dispose(); }
+    markerGroup.clear();
+    marker(0.015, 0xc94e3d);
+    marker(0.985, 0xe2d6ae);
+  }
+  rebuildMarkers();
+
+  const grid = new THREE.GridHelper(1800, 36, 0x89938a, 0x89938a);
+  grid.position.y = -4;
+  grid.material.transparent = true;
+  grid.material.opacity = 0.12;
+  scene.add(grid);
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+
+  function animate() {
+    requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene, camera);
+  }
+  animate();
+} catch (error) {
+  errorBox.style.display = 'block';
+  errorBox.textContent = 'Ошибка прототипа: ' + (error?.message || String(error));
+  console.error(error);
+}
+</script>
+</body>
+</html>
