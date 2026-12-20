@@ -18,8 +18,14 @@ test("forest placements are deterministic for the same seed and inputs", () => {
 
 test("forest placement preserves a clear corridor around the road and shoulders", () => {
   const result = buildForestPlacements({ stations: road, sampleHeight: flat, bounds: { minX: -100, maxX: 100, minZ: -100, maxZ: 100 }, spacing: 8, roadClearance: 10, density: 1 });
-  for (const tree of result.placements)
-    assert.ok(Math.abs(tree.z) >= 19, "tree intrudes into the road/shoulder safety corridor");
+  for (const tree of result.placements) {
+    const distance = Math.min(...road.slice(0, -1).map((a, i) => {
+      const b = road[i + 1], dx = b.x - a.x, dz = b.z - a.z;
+      const t = Math.max(0, Math.min(1, ((tree.x - a.x) * dx + (tree.z - a.z) * dz) / (dx * dx + dz * dz)));
+      return Math.hypot(tree.x - (a.x + t * dx), tree.z - (a.z + t * dz));
+    }));
+    assert.ok(distance >= 19 - 1e-8, "tree intrudes into the road/shoulder safety corridor");
+  }
   assert.ok(result.diagnostics.rejectedRoad > 0);
 });
 
