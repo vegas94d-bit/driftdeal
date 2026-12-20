@@ -55,3 +55,14 @@ test("viewer builds a cropped graded DEM terrain mesh around the active road",()
   assert.ok(html.includes("meshData.grading.maxCut")&&html.includes("meshData.grading.maxFill"),
     "viewer must expose cut/fill diagnostics");
 });
+
+test("viewer builds and toggles a deterministic instanced forest around the active road",()=>{
+  assert.ok(html.includes("./scene-dressing.mjs"),"viewer must import the terrain-aware forest placement module");
+  assert.ok(html.includes("buildForestPlacements({"),"viewer must use deterministic forest placements");
+  assert.ok(html.includes("new THREE.InstancedMesh"),"forest rendering must use instancing rather than one mesh per tree");
+  assert.ok(html.includes("roadClearance: 9"),"forest must preserve a recovery margin around the road base");
+  assert.ok(html.includes("maxSlope: 0.95"),"forest must reject steep terrain candidates");
+  assert.ok(html.includes('id="forestToggle"')&&html.includes('id="forestStatus"'),
+    "viewer must expose forest visibility and placement diagnostics");
+  assert.ok(html.includes("rebuildForest();"),"forest must rebuild with route and road-width changes");
+});
