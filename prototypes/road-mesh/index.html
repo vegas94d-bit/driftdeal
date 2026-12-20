@@ -45,7 +45,7 @@
     <span><i class="key" style="background:#52634f"></i>рельеф</span>
   </div>
 </div>
-<div class="panel"><h2>Параметры геометрии</h2><div class="control"><label for="roadWidth">Ширина асфальта</label><output id="roadWidthValue">12 м</output><input id="roadWidth" type="range" min="6" max="18" step="0.5" value="12"></div><div class="control"><label for="shoulderWidth">Общая ширина основания</label><output id="shoulderWidthValue">18 м</output><input id="shoulderWidth" type="range" min="10" max="28" step="0.5" value="18"></div><div class="control"><label for="segments">Сегментация</label><output id="segmentsValue">700</output><input id="segments" type="range" min="150" max="1400" step="50" value="700"></div><div class="toggles"><button id="terrainToggle">Рельеф: вкл.</button><button id="forestToggle">Лес: вкл.</button><button id="shoulderToggle">Обочина: вкл.</button><button id="wireToggle">Сетка: выкл.</button><button id="topToggle">Вид сверху</button></div><button id="resetView">Сбросить камеру</button><button id="exportRoad">Экспорт геометрии JSON</button><label class="filepick">Загрузить GPX / GeoJSON / OSM JSON<input id="gpxFile" type="file" accept=".gpx,.geojson,.json,application/gpx+xml,application/geo+json,application/json,application/xml,text/xml"></label><label class="filepick">Загрузить DEM JSON<input id="demFile" type="file" accept=".json,application/json"></label><div class="segment-controls"><h2>Игровой фрагмент</h2><div class="segment-fields"><label>Начало, м<input id="segmentFrom" type="number" min="0" step="10" value="5550"></label><label>Конец, м<input id="segmentTo" type="number" min="10" step="10" value="6450"></label></div><div class="segment-actions"><button id="applySegment">Показать фрагмент</button><button id="showFullRoute">Весь маршрут</button></div><div class="status" id="segmentStatus">После загрузки маршрута будет выбран участок 5 550–6 450 м.</div><div class="status" id="forestStatus">Лес: ожидает построения.</div></div><div class="status" id="routeStatus">Сейчас используется синтетическая тестовая трасса. GPX импортируется как план маршрута; для точных высот нужен DEM.</div><div class="stats" id="stats">Расчёт геометрии…</div><div class="muted">Изменения применяются к тестовой трассе сразу.</div></div><div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
+<div class="panel"><h2>Параметры геометрии</h2><div class="control"><label for="roadWidth">Ширина асфальта</label><output id="roadWidthValue">12 м</output><input id="roadWidth" type="range" min="6" max="18" step="0.5" value="12"></div><div class="control"><label for="shoulderWidth">Общая ширина основания</label><output id="shoulderWidthValue">18 м</output><input id="shoulderWidth" type="range" min="10" max="28" step="0.5" value="18"></div><div class="control"><label for="segments">Сегментация</label><output id="segmentsValue">700</output><input id="segments" type="range" min="150" max="1400" step="50" value="700"></div><div class="toggles"><button id="terrainToggle">Рельеф: вкл.</button><button id="forestToggle">Лес: вкл.</button><button id="guardrailToggle">Отбойники: вкл.</button><button id="shoulderToggle">Обочина: вкл.</button><button id="wireToggle">Сетка: выкл.</button><button id="topToggle">Вид сверху</button></div><button id="resetView">Сбросить камеру</button><button id="exportRoad">Экспорт геометрии JSON</button><label class="filepick">Загрузить GPX / GeoJSON / OSM JSON<input id="gpxFile" type="file" accept=".gpx,.geojson,.json,application/gpx+xml,application/geo+json,application/json,application/xml,text/xml"></label><label class="filepick">Загрузить DEM JSON<input id="demFile" type="file" accept=".json,application/json"></label><div class="segment-controls"><h2>Игровой фрагмент</h2><div class="segment-fields"><label>Начало, м<input id="segmentFrom" type="number" min="0" step="10" value="5550"></label><label>Конец, м<input id="segmentTo" type="number" min="10" step="10" value="6450"></label></div><div class="segment-actions"><button id="applySegment">Показать фрагмент</button><button id="showFullRoute">Весь маршрут</button></div><div class="status" id="segmentStatus">После загрузки маршрута будет выбран участок 5 550–6 450 м.</div><div class="status" id="forestStatus">Лес: ожидает построения.</div><div class="status" id="guardrailStatus">Отбойники: ожидают построения.</div></div><div class="status" id="routeStatus">Сейчас используется синтетическая тестовая трасса. GPX импортируется как план маршрута; для точных высот нужен DEM.</div><div class="stats" id="stats">Расчёт геометрии…</div><div class="muted">Изменения применяются к тестовой трассе сразу.</div></div><div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
 <div class="error" id="error"></div>
 <script type="module">
 import * as THREE from 'three';
@@ -56,6 +56,7 @@ import { alignRouteToTerrain } from './terrain-analysis.mjs';
 import { buildGameplaySegment } from './segment-package.mjs';
 import { buildGradedTerrainMesh, toThreeTerrainGeometry } from './terrain-mesh.mjs';
 import { buildForestPlacements } from './scene-dressing.mjs';
+import { buildRoadsideInfrastructure } from './roadside-infrastructure.mjs';
 
 const errorBox = document.getElementById('error');
 try {
@@ -277,6 +278,84 @@ try {
       ' · seed ' + forest.diagnostics.seed + '.';
   }
 
+  // Guardrails are rendered as instanced posts and beam segments. Each beam is
+  // built only between adjacent samples in one explicit run; gaps stay open.
+  function rebuildGuardrails() {
+    for (const child of guardrailGroup.children) {
+      child.geometry?.dispose();
+      child.material?.dispose();
+    }
+    guardrailGroup.clear();
+    if (!currentRibbons?.stations?.length) return;
+    const result = buildRoadsideInfrastructure({
+      stations: currentRibbons.stations,
+      sampleHeight: terrainHeight,
+      guardrailOffset: 1.15,
+      postSpacing: 2.5,
+      beamHeight: 0.72,
+      bendRadius: 155,
+      terrainDrop: 2.2,
+      exposureProbe: 5,
+      minSegmentLength: 8
+    });
+    const postItems = result.rails;
+    const beamItems = [];
+    for (const run of result.runs) {
+      for (let i = 1; i < run.points.length; i++) {
+        const a = run.points[i - 1], b = run.points[i];
+        const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
+        if (length > 0.05) beamItems.push({
+          x: (a.x + b.x) * 0.5,
+          y: (a.y + b.y) * 0.5,
+          z: (a.z + b.z) * 0.5,
+          length,
+          yaw: Math.atan2(-dz, dx)
+        });
+      }
+    }
+    if (postItems.length) {
+      const geometry = new THREE.BoxGeometry(0.13, 0.9, 0.13);
+      const material = new THREE.MeshStandardMaterial({ color: 0x777d78, metalness: 0.62, roughness: 0.48 });
+      const mesh = new THREE.InstancedMesh(geometry, material, postItems.length);
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < postItems.length; i++) {
+        const p = postItems[i];
+        dummy.position.set(p.x, p.postY, p.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      guardrailGroup.add(mesh);
+    }
+    if (beamItems.length) {
+      const geometry = new THREE.BoxGeometry(1, 0.18, 0.24);
+      const material = new THREE.MeshStandardMaterial({ color: 0x8c9691, metalness: 0.72, roughness: 0.38 });
+      const mesh = new THREE.InstancedMesh(geometry, material, beamItems.length);
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < beamItems.length; i++) {
+        const beam = beamItems[i];
+        dummy.position.set(beam.x, beam.y, beam.z);
+        dummy.rotation.set(0, beam.yaw, 0);
+        dummy.scale.set(beam.length, 1, 1);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      guardrailGroup.add(mesh);
+    }
+    $('guardrailStatus').textContent =
+      'Отбойники: ' + result.diagnostics.runCount + ' секций · ' +
+      postItems.length + ' стоек · ' + beamItems.length + ' балок · ' +
+      result.diagnostics.outerBendSamples + ' точек внешних поворотов · ' +
+      result.diagnostics.exposedSamples + ' точек перепада рельефа.';
+  }
+
   function makeTestCenterline() {
     // Deliberately synthetic: a sequence of linked bends and one hairpin.
     const coords = [
@@ -294,6 +373,8 @@ try {
   scene.add(terrainGroup);
   const forestGroup = new THREE.Group();
   scene.add(forestGroup);
+  const guardrailGroup = new THREE.Group();
+  scene.add(guardrailGroup);
   buildTerrain();
   let route = makeTestCenterline();
 
@@ -339,6 +420,7 @@ try {
     shoulderMesh.receiveShadow = roadMesh.receiveShadow = true;
     roadMesh.castShadow = true;
     roadGroup.add(shoulderMesh,roadMesh);
+    rebuildGuardrails();
     for (const edge of [ribbons.road.leftEdge,ribbons.road.rightEdge]) {
       roadGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(edge),
         new THREE.LineBasicMaterial({color:0xc6bda1,transparent:true,opacity:.72})));
@@ -361,9 +443,14 @@ try {
   }
   rebuildRoad();
   rebuildForest();
+  rebuildGuardrails();
   widthInput.addEventListener('input',()=>{rebuildRoad();rebuildForest();});
   shoulderInput.addEventListener('input',()=>{rebuildRoad();rebuildForest();});
   segmentsInput.addEventListener('input',()=>{rebuildRoad();rebuildForest();});
+  $('guardrailToggle').addEventListener('click',e=>{
+    guardrailGroup.visible=!guardrailGroup.visible;
+    e.currentTarget.textContent='Отбойники: '+(guardrailGroup.visible?'вкл.':'выкл.');
+  });
   $('forestToggle').addEventListener('click',e=>{
     forestGroup.visible=!forestGroup.visible;
     e.currentTarget.textContent='Лес: '+(forestGroup.visible?'вкл.':'выкл.');
@@ -439,6 +526,7 @@ try {
     rebuildRoad();
     if(demData) buildGradedTerrain();
     rebuildForest();
+    rebuildGuardrails();
     rebuildMarkers();
     focusRoute(points);
     $('segmentStatus').textContent=
@@ -454,6 +542,7 @@ try {
     route=new THREE.CatmullRomCurve3(points,false,'centripetal',0.35);
     rebuildRoad();
     if(demData) buildGradedTerrain();
+    rebuildGuardrails();
     rebuildMarkers();
     focusRoute(points);
     $('segmentStatus').textContent='Показан весь маршрут · '+points.length+' станций. Исходная геометрия без игровых правок.';
