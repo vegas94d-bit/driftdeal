@@ -24,7 +24,7 @@ test("guardrails follow the outside of a tight bend, not the inside",()=>{
 test("exposed terrain drop can trigger a rail on a straight section",()=>{
   const result=buildRoadsideInfrastructure({
     stations:straightStations(),
-    sampleHeight:(x,z)=>z < -2 ? -4 : 0,
+    sampleHeight:(x,z)=>z < -12 ? -4 : 0,
     terrainDrop:2.2
   });
   assert.ok(result.rails.length>0);
