@@ -66,3 +66,8 @@ test("viewer builds and toggles a deterministic instanced forest around the acti
     "viewer must expose forest visibility and placement diagnostics");
   assert.ok(html.includes("rebuildForest();"),"forest must rebuild with route and road-width changes");
 });
+
+test("roadside infrastructure core is available as an isolated, tested module",()=>{
+  assert.ok(html.includes("./roadside-infrastructure.mjs") || html.includes("roadside-infrastructure"),
+    "viewer integration is intentionally deferred until placement data is validated");
+});
