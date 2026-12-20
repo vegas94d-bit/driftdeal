@@ -320,9 +320,11 @@ try {
       const dummy = new THREE.Object3D();
       for (let i = 0; i < postItems.length; i++) {
         const p = postItems[i];
-        dummy.position.set(p.x, p.postY, p.z);
+        const groundY = terrainHeight(p.x, p.z);
+        const postHeight = Math.max(0.35, p.y - groundY + 0.12);
+        dummy.position.set(p.x, groundY + postHeight * 0.5, p.z);
         dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(1, 1, 1);
+        dummy.scale.set(1, postHeight / 0.9, 1);
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
       }
