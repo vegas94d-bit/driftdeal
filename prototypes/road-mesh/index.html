@@ -218,9 +218,9 @@ try {
     forestGroup.clear();
     const stations = currentRibbons.stations;
     const bounds = demData ? {
-      minX: demData.originX + 2,
+      minX: demData.originX + 2 * demData.spacingX,
       maxX: demData.originX + (demData.width - 3) * demData.spacingX,
-      minZ: demData.originZ + 2,
+      minZ: demData.originZ + 2 * demData.spacingZ,
       maxZ: demData.originZ + (demData.height - 3) * demData.spacingZ
     } : null;
     const forest = buildForestPlacements({
