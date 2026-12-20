@@ -66,7 +66,7 @@ python -m http.server 8000
 node --test *.test.mjs
 ```
 
-GitHub Actions автоматически запускает тесты при изменениях в этой папке. Viewer поддерживает выбор игрового сегмента, DEM terrain grading и детерминированный процедурный лес. `scene-dressing.mjs` размещает деревья с учётом уклона, DEM bounds и запретной зоны вокруг полотна/обочин; Three.js рисует их тремя InstancedMesh. CI run #245, Node.js 22: **68/68 тестов пройдено**. Проверены placement, clearance, slope filtering, determinism и inline viewer integration. Визуальный браузерный прогон ещё не выполнен.
+GitHub Actions автоматически запускает тесты при изменениях в этой папке. Viewer поддерживает выбор игрового сегмента, DEM terrain grading и детерминированный процедурный лес. `scene-dressing.mjs` размещает деревья с учётом уклона, DEM bounds и запретной зоны вокруг полотна/обочин; Three.js рисует их тремя InstancedMesh. CI run #245, Node.js 22: **68/68 тестов пройдено** на предыдущем этапе. Новое ядро дорожных ограждений и его unit tests добавлены после этого запуска; результат текущего CI будет записан отдельно. Визуальный браузерный прогон ещё не выполнен.
 
 ## Импорт OpenStreetMap / Overpass
 
