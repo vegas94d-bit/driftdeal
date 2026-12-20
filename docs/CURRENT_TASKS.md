@@ -234,7 +234,7 @@
 - [ ] Добавить геометрическое сглаживание игровой линии после художественных правок с контролем кривизны и ширины.
 - [x] Добавить первый слой terrain-aware окружения: детерминированный лес с исключением дорожного коридора, фильтром уклона и instanced rendering.
 - [ ] Добавить terrain-aware оценку видимости следующего поворота, обочин, зон вылета и площадок сбора.
-- [ ] Подключить terrain mesh builder к viewer и DEM loader после снятия ограничения на `index.html`.
+- [x] Подключить terrain mesh builder к изолированному viewer и DEM loader.
 - [x] Добавить unit tests.
 - [x] Добавить GitHub Actions workflow для Node.js 22.
 - [x] Подтвердить зелёный запуск workflow: Node.js 22; run #198 — 52/52, включая 7 тестов terrain mesh builder и 11 тестов gameplay route layer.
