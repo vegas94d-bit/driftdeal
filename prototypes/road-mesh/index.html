@@ -45,7 +45,7 @@
     <span><i class="key" style="background:#52634f"></i>рельеф</span>
   </div>
 </div>
-<div class="panel"><h2>Параметры геометрии</h2><div class="control"><label for="roadWidth">Ширина асфальта</label><output id="roadWidthValue">12 м</output><input id="roadWidth" type="range" min="6" max="18" step="0.5" value="12"></div><div class="control"><label for="shoulderWidth">Общая ширина основания</label><output id="shoulderWidthValue">18 м</output><input id="shoulderWidth" type="range" min="10" max="28" step="0.5" value="18"></div><div class="control"><label for="segments">Сегментация</label><output id="segmentsValue">700</output><input id="segments" type="range" min="150" max="1400" step="50" value="700"></div><div class="toggles"><button id="terrainToggle">Рельеф: вкл.</button><button id="shoulderToggle">Обочина: вкл.</button><button id="wireToggle">Сетка: выкл.</button><button id="topToggle">Вид сверху</button></div><button id="resetView">Сбросить камеру</button><button id="exportRoad">Экспорт геометрии JSON</button><label class="filepick">Загрузить GPX / GeoJSON / OSM JSON<input id="gpxFile" type="file" accept=".gpx,.geojson,.json,application/gpx+xml,application/geo+json,application/json,application/xml,text/xml"></label><label class="filepick">Загрузить DEM JSON<input id="demFile" type="file" accept=".json,application/json"></label><div class="segment-controls"><h2>Игровой фрагмент</h2><div class="segment-fields"><label>Начало, м<input id="segmentFrom" type="number" min="0" step="10" value="5550"></label><label>Конец, м<input id="segmentTo" type="number" min="10" step="10" value="6450"></label></div><div class="segment-actions"><button id="applySegment">Показать фрагмент</button><button id="showFullRoute">Весь маршрут</button></div><div class="status" id="segmentStatus">После загрузки маршрута будет выбран участок 5 550–6 450 м.</div></div><div class="status" id="routeStatus">Сейчас используется синтетическая тестовая трасса. GPX импортируется как план маршрута; для точных высот нужен DEM.</div><div class="stats" id="stats">Расчёт геометрии…</div><div class="muted">Изменения применяются к тестовой трассе сразу.</div></div><div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
+<div class="panel"><h2>Параметры геометрии</h2><div class="control"><label for="roadWidth">Ширина асфальта</label><output id="roadWidthValue">12 м</output><input id="roadWidth" type="range" min="6" max="18" step="0.5" value="12"></div><div class="control"><label for="shoulderWidth">Общая ширина основания</label><output id="shoulderWidthValue">18 м</output><input id="shoulderWidth" type="range" min="10" max="28" step="0.5" value="18"></div><div class="control"><label for="segments">Сегментация</label><output id="segmentsValue">700</output><input id="segments" type="range" min="150" max="1400" step="50" value="700"></div><div class="toggles"><button id="terrainToggle">Рельеф: вкл.</button><button id="forestToggle">Лес: вкл.</button><button id="shoulderToggle">Обочина: вкл.</button><button id="wireToggle">Сетка: выкл.</button><button id="topToggle">Вид сверху</button></div><button id="resetView">Сбросить камеру</button><button id="exportRoad">Экспорт геометрии JSON</button><label class="filepick">Загрузить GPX / GeoJSON / OSM JSON<input id="gpxFile" type="file" accept=".gpx,.geojson,.json,application/gpx+xml,application/geo+json,application/json,application/xml,text/xml"></label><label class="filepick">Загрузить DEM JSON<input id="demFile" type="file" accept=".json,application/json"></label><div class="segment-controls"><h2>Игровой фрагмент</h2><div class="segment-fields"><label>Начало, м<input id="segmentFrom" type="number" min="0" step="10" value="5550"></label><label>Конец, м<input id="segmentTo" type="number" min="10" step="10" value="6450"></label></div><div class="segment-actions"><button id="applySegment">Показать фрагмент</button><button id="showFullRoute">Весь маршрут</button></div><div class="status" id="segmentStatus">После загрузки маршрута будет выбран участок 5 550–6 450 м.</div><div class="status" id="forestStatus">Лес: ожидает построения.</div></div><div class="status" id="routeStatus">Сейчас используется синтетическая тестовая трасса. GPX импортируется как план маршрута; для точных высот нужен DEM.</div><div class="stats" id="stats">Расчёт геометрии…</div><div class="muted">Изменения применяются к тестовой трассе сразу.</div></div><div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
 <div class="error" id="error"></div>
 <script type="module">
 import * as THREE from 'three';
@@ -55,6 +55,7 @@ import { parseGpx, parseGeoJsonRoute, parseOverpassRoute, projectGpxToLocal, res
 import { alignRouteToTerrain } from './terrain-analysis.mjs';
 import { buildGameplaySegment } from './segment-package.mjs';
 import { buildGradedTerrainMesh, toThreeTerrainGeometry } from './terrain-mesh.mjs';
+import { buildForestPlacements } from './scene-dressing.mjs';
 
 const errorBox = document.getElementById('error');
 try {
@@ -206,6 +207,76 @@ try {
     return true;
   }
 
+  // Instanced, deterministic forest dressing. Trees are excluded from the road base
+  // plus a recovery margin, and rejected on steep slopes.
+  function rebuildForest() {
+    if (!currentRibbons?.stations?.length) return;
+    for (const child of forestGroup.children) {
+      child.geometry?.dispose();
+      child.material?.dispose();
+    }
+    forestGroup.clear();
+    const stations = currentRibbons.stations;
+    const bounds = demData ? {
+      minX: demData.originX + 2,
+      maxX: demData.originX + (demData.width - 3) * demData.spacingX,
+      minZ: demData.originZ + 2,
+      maxZ: demData.originZ + (demData.height - 3) * demData.spacingZ
+    } : null;
+    const forest = buildForestPlacements({
+      stations,
+      sampleHeight: terrainHeight,
+      bounds,
+      spacing: demData ? Math.max(14, Math.min(24, Math.max(demData.spacingX, demData.spacingZ) * 2)) : 18,
+      roadClearance: 9,
+      margin: 115,
+      seed: 20261220,
+      density: 0.76,
+      maxSlope: 0.95
+    });
+    const count = forest.placements.length;
+    if (count) {
+      const trunkGeometry = new THREE.CylinderGeometry(0.28, 0.42, 3.1, 5);
+      const crownLowerGeometry = new THREE.ConeGeometry(2.8, 6.2, 6);
+      const crownUpperGeometry = new THREE.ConeGeometry(2.15, 5.2, 6);
+      const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x514536, roughness: 1 });
+      const crownMaterial = new THREE.MeshStandardMaterial({ color: 0x314b35, roughness: 1 });
+      const upperMaterial = new THREE.MeshStandardMaterial({ color: 0x3e5b3e, roughness: 1 });
+      const trunks = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, count);
+      const lower = new THREE.InstancedMesh(crownLowerGeometry, crownMaterial, count);
+      const upper = new THREE.InstancedMesh(crownUpperGeometry, upperMaterial, count);
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < count; i++) {
+        const tree = forest.placements[i], scale = tree.scale;
+        dummy.rotation.set(0, tree.rotation, 0);
+        dummy.scale.set(scale, scale, scale);
+        dummy.position.set(tree.x, tree.y + 1.55 * scale, tree.z);
+        dummy.updateMatrix();
+        trunks.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(tree.x, tree.y + 4.0 * scale, tree.z);
+        dummy.updateMatrix();
+        lower.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(tree.x, tree.y + 7.0 * scale, tree.z);
+        dummy.updateMatrix();
+        upper.setMatrixAt(i, dummy.matrix);
+        const tint = new THREE.Color().setHSL(0.30 + tree.tint * 0.018, 0.25 + tree.tint * 0.12, 0.19 + tree.tint * 0.055);
+        lower.setColorAt(i, tint);
+        upper.setColorAt(i, tint.clone().multiplyScalar(1.13));
+      }
+      for (const mesh of [trunks, lower, upper]) {
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        forestGroup.add(mesh);
+      }
+    }
+    $('forestStatus').textContent =
+      'Лес: ' + count.toLocaleString('ru-RU') + ' деревьев · исключено у дороги ' +
+      forest.diagnostics.rejectedRoad + ' · крутые склоны ' + forest.diagnostics.rejectedSlope +
+      ' · seed ' + forest.diagnostics.seed + '.';
+  }
+
   function makeTestCenterline() {
     // Deliberately synthetic: a sequence of linked bends and one hairpin.
     const coords = [
@@ -221,6 +292,8 @@ try {
 
   const terrainGroup = new THREE.Group();
   scene.add(terrainGroup);
+  const forestGroup = new THREE.Group();
+  scene.add(forestGroup);
   buildTerrain();
   let route = makeTestCenterline();
 
@@ -287,9 +360,14 @@ try {
       'Вершин дорожного слоя: <b>'+d.roadVertexCount.toLocaleString('ru-RU')+'</b>';
   }
   rebuildRoad();
-  widthInput.addEventListener('input',rebuildRoad);
-  shoulderInput.addEventListener('input',rebuildRoad);
-  segmentsInput.addEventListener('input',rebuildRoad);
+  rebuildForest();
+  widthInput.addEventListener('input',()=>{rebuildRoad();rebuildForest();});
+  shoulderInput.addEventListener('input',()=>{rebuildRoad();rebuildForest();});
+  segmentsInput.addEventListener('input',()=>{rebuildRoad();rebuildForest();});
+  $('forestToggle').addEventListener('click',e=>{
+    forestGroup.visible=!forestGroup.visible;
+    e.currentTarget.textContent='Лес: '+(forestGroup.visible?'вкл.':'выкл.');
+  });
   $('terrainToggle').addEventListener('click',e=>{
     terrainGroup.visible=!terrainGroup.visible;
     e.currentTarget.textContent='Рельеф: '+(terrainGroup.visible?'вкл.':'выкл.');
@@ -360,6 +438,7 @@ try {
     route=new THREE.CatmullRomCurve3(points,false,'centripetal',0.35);
     rebuildRoad();
     if(demData) buildGradedTerrain();
+    rebuildForest();
     rebuildMarkers();
     focusRoute(points);
     $('segmentStatus').textContent=
