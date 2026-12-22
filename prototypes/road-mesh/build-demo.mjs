@@ -24,4 +24,3 @@ GPX: quaeldich.de 78246_8602. Elevation: AWS Terrain Tiles Skadi N43E039.
 <script type="importmap">${JSON.stringify({imports})}</script>
 <script type="application/json" id="demo-data">${data}</script>`);
 writeFileSync(output,html,{flag:'wx'});
-

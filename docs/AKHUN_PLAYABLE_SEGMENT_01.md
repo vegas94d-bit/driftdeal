@@ -53,11 +53,24 @@ The isolated Three.js viewer now imports `segment-package.mjs`. After a route is
 
 The viewer now also routes DEM-backed terrain through `buildGradedTerrainMesh`: it crops the source DEM around the active road ribbon, preserves the source grid topology, grades the corridor and exposes maximum cut/fill plus changed-vertex diagnostics. The crop is local to the currently visible segment to bound the grading solver cost.
 
-This is code-level integration only; it has not yet been visually inspected in a browser.
+## Local Chrome check, 2026-12-22
+
+Used the 454-point GPX above and [Skadi N43E039](https://elevation-tiles-prod.s3.amazonaws.com/skadi/N43/N43E039.hgt.gz) in the viewer's local projection. The original source interval remains 5550–6450 m. Cosine windows of radius 28 m in plan and 48 m in elevation taper at both ends. The road is 8 m wide on an 11 m base.
+
+| Metric | Original | Gameplay |
+| --- | ---: | ---: |
+| Horizontal length | 899 m | 888.8 m |
+| Minimum estimated radius, 701 stations | 4.8 m | 22.8 m |
+| Maximum grade | 16.0% | 9.8% |
+| Edge crossings, 701 stations | 3 | 0 |
+
+At 1,401 stations the minimum radius was 22.7 m with zero crossings. Rise was 52.4 m and maximum bank 4.6°. The DEM sampling interval after interpolation was about 1.72 × 2.38 m. Interpolation adds no survey detail. A temporary rectangular grid supports grading. Only cells entirely within 50 m of a road station render. Tree placement reserves extra room for crowns. The standalone preview rendered 45,702 ground triangles and 1,110 trees.
+
+Sampled minimum vertical gaps to the graded surface were 0.18 m for asphalt and 0.15 m for shoulders. These samples do not prove continuous clearance. The exported sampled gaps are separate from source DEM diagnostics. Chrome inspection covered the start, bends in both directions, guardrails, shadows and the overview. The corridor boundary remains visible from above.
 
 ## Not yet verified
 
-- No browser visual verification or in-car camera playtest has been run. CI run #229 passed 62/62 automated tests, including inline viewer syntax and terrain integration assertions.
+- Vehicle handling, collisions and frame rates on target hardware still need testing.
 - No claim is made that this is the Streetcar Special layout.
 - No final radius, road width, banking, collision or terrain grading has been approved.
 - No production game integration is included in this stage.
