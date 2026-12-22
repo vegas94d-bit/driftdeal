@@ -3,6 +3,7 @@ import {spawn,step,telemetry,fixedClock,spec,wheels} from './sedan.mjs';
 
 export function makeRun(stations, surface) {
   const end=stations.at(-1),start=stations.findIndex(s=>s.distance>=2.4);
+  let backHeld=false;
   let car,checkpoint,progress,finished,hits,resets,parked;
   function reset(restart=false){
     if(restart){
@@ -17,10 +18,20 @@ export function makeRun(stations, surface) {
   reset(true);
   function tick(input){
     if(finished)return;
-    if(input.gas)parked=false;
+    // Only a fresh S press near rest selects reverse. Holding the brake stays a brake.
+    const back=Boolean(input.back);
+    const stopped=Math.hypot(car.vx,car.vz)<.35;
+    let reverse=car.reverse;
+    if(input.gas && stopped)reverse=false;
+    else if(back && !backHeld && !input.gas && stopped)reverse=true;
+    backHeld=back;
+    if(input.gas || reverse)parked=false;
     if(parked)return;
     const oldX=car.x,oldZ=car.z;
-    if(!step(car,input,surface.sample))return reset();
+    const braking=reverse?input.gas:back;
+    const pedals={...input,reverse,gas:reverse?Number(back):input.gas,
+      brake:braking?1:input.brake};
+    if(!step(car,pedals,surface.sample))return reset();
     if(surface.collide(car))hits++;
     const p=surface.sample(car.x,car.z);
     if(!p||p.ny<.7)return reset();
@@ -110,7 +121,7 @@ export function createDrive(T,scene,camera,light){
     total=stations.at(-1).distance;
     active=true;
     last=performance.now();
-    advance=fixedClock(()=>run.tick({gas:down('KeyW'),brake:down('KeyS'),
+    advance=fixedClock(()=>run.tick({gas:down('KeyW'),back:down('KeyS'),
       steer:down('KeyD')-down('KeyA'),hand:down('Space')}));
     document.body.classList.add('racing');
     frame(last);
@@ -158,7 +169,7 @@ export function createDrive(T,scene,camera,light){
     }
     const deg=n=>(n*180/Math.PI).toFixed(1);
     const pct=n=>Math.round(100*n)+'%';
-    status.innerText=finished?'Финиш · R — повтор':Math.round(speed*3.6)+' км/ч   ·   '+Math.round(progress)+' / '+Math.round(total)+' м';
+    status.innerText=finished?'Финиш · R — повтор':(c.reverse?'R · ':'D · ')+Math.round(speed*3.6)+' км/ч   ·   '+Math.round(progress)+' / '+Math.round(total)+' м';
     hud.innerText=[
       'Занос '+deg(slip)+'°    Рыскание '+deg(c.rate)+'°/с',
       'Газ '+pct(c.gas)+'    Тормоз '+pct(c.brake),
@@ -167,7 +178,7 @@ export function createDrive(T,scene,camera,light){
       'Контакты '+hits+'    Возвраты '+resets
     ].join('\n');
     hud.dataset.pose=JSON.stringify({x:c.x,z:c.z,yaw:c.yaw,rate:c.rate,steer:c.steer,
-      speed,slip,progress,finished,hits,resets,fps,kind:p.kind,y:p.y});
+      reverse:c.reverse,speed,slip,progress,finished,hits,resets,fps,kind:p.kind,y:p.y});
   }
   return {enter,exit,frame,get active(){return active;}};
 }

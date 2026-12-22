@@ -1,7 +1,7 @@
 // SI units. Heading 0 = +X, positive yaw turns right toward +Z.
 export const DT=1/120;
 export const spec={mass:1390,inertia:2380,front:1.26,rear:1.41,track:1.51,
-  height:.51,radius:.315,drive:6100,brakes:13100};
+  height:.51,radius:.315,drive:6100,reverseForce:3700,brakes:13100};
 const {mass,inertia,front,rear,track,height,radius}=spec;
 const base=front+rear,g=9.81;
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
@@ -10,7 +10,7 @@ export const wheels=[front,-rear].flatMap(x=>[-track/2,track/2].map(z=>({x,z})))
 
 export function spawn({x,z,tx=1,tz=0}) {
   return {x,z,yaw:Math.atan2(tz,tx),vx:0,vz:0,rate:0,steer:0,gas:0,brake:0,
-    lock:0,ax:0,az:0,spin:[0,0,0,0],loads:[],usage:[],contacts:[]};
+    reverse:false,lock:0,ax:0,az:0,spin:[0,0,0,0],loads:[],usage:[],contacts:[]};
 }
 
 export function telemetry(c) {
@@ -28,6 +28,10 @@ export function step(c,input,sample){
   const catchAmount=clamp(steer*slip/.24,0,1);
   const limit=.57/(1+.075*speed*(1-catchAmount));
   c.steer=follow(c.steer,steer*limit,!steer?2.6:steer*c.steer<0?3:1.55+catchAmount);
+  if(Boolean(input.reverse)!==c.reverse && speed<.35){
+    c.reverse=Boolean(input.reverse);
+    c.gas=0;
+  }
   c.brake=follow(c.brake,clamp(input.brake||0,0,1),6);
   c.gas=follow(c.gas,c.brake>.03?0:clamp(input.gas||0,0,1),4);
   c.lock=follow(c.lock,input.hand?1:0,input.hand?12:2.5);
@@ -49,7 +53,10 @@ export function step(c,input,sample){
     const longitudinal=a*vx+b*vz,lateral=a*vz-b*vx;
     const load=mass*normalG*(leading?frontShare:1-frontShare)*(.5-Math.sign(z)*transfer);
     const limit=load*contact.mu*(leading?1.06:1-.49*c.lock);
-    const drive=leading?0:spec.drive*.5*c.gas*(1-c.lock)*Math.min(1,21/Math.max(1,speed));
+    const thrust=c.reverse
+      ? -spec.reverseForce*clamp((6+longitudinal)/2,-1,1)
+      : spec.drive*Math.min(1,21/Math.max(1,speed));
+    const drive=leading?0:thrust*.5*c.gas*(1-c.lock);
     const brake=spec.brakes*c.brake*(leading?.33:.17)+(leading?0:4600*c.lock);
     const rolling=contact.kind==='ground'?320:contact.kind==='gravel'?95:36;
     const push=drive-(brake+rolling)*Math.tanh(longitudinal/.38);

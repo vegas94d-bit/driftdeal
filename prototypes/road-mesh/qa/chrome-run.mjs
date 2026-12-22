@@ -54,7 +54,25 @@ try{
     await wait(2100);
     console.log('braking',await pose());
     assert.ok((await pose()).speed<.1);
+    const stopped=await pose();
+    assert.equal(stopped.reverse,false);
     await key('KeyS',false);
+    await wait(120);
+    await key('KeyS',true);
+    await wait(1700);
+    const reverse=await pose();
+    console.log('reverse',reverse);
+    assert.ok(reverse.reverse && reverse.progress<stopped.progress-2 && reverse.resets===0);
+    await shot('reverse');
+    await key('KeyS',false);
+    await key('KeyW',true);
+    await wait(2100);
+    const afterBraking=await pose();
+    await wait(900);
+    await key('KeyW',false);
+    const forward=await pose();
+    console.log('forward',forward);
+    assert.ok(!afterBraking.reverse && forward.progress>afterBraking.progress && forward.progress>reverse.progress && forward.resets===0);
     for(const code of ['KeyC','KeyR','KeyH']){
       await key(code,true);await key(code,false);
     }

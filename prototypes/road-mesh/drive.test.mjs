@@ -59,3 +59,31 @@ test('finish freezes inside the final road face and permits replay',()=>{
   run.reset(true);
   assert.equal(run.state.finished,false);
 });
+
+test('S holds the brakes uphill until released, then reverses and W restores drive',()=>{
+  const {run}=fixture();
+  const hold=(input,n)=>{for(let i=0;i<n;i++)run.tick(input);};
+  hold({gas:1},360);
+  hold({back:1},420);
+  const stopped=run.state.progress;
+  assert.ok(stopped>15);
+  assert.equal(run.state.car.vx,0);
+  assert.equal(run.state.car.reverse,false);
+  hold({},12);
+  hold({back:1},180);
+  assert.ok(run.state.car.reverse && run.state.car.vx<-2);
+  assert.ok(run.state.progress<stopped-2);
+  hold({gas:1},240);
+  assert.ok(!run.state.car.reverse && run.state.car.vx>2);
+  assert.equal(run.state.resets,0);
+});
+
+test('S starts in reverse from rest and reset disarms a held key',()=>{
+  const {run}=fixture();
+  for(let i=0;i<60;i++)run.tick({back:1});
+  assert.ok(run.state.car.reverse && run.state.car.vx<-.8);
+  run.reset();
+  run.tick({back:1});
+  assert.equal(run.state.car.reverse,false);
+  assert.equal(run.state.car.vx,0);
+});

@@ -142,3 +142,12 @@ test('binary controls sustain a powered slide for 1.5 s then unwind on flat asph
   }
   assert.ok(Math.abs(telemetry(c).slip)<.01 && Math.abs(c.rate)<.02);
 });
+
+test('reverse drives rearward on level ground with limited speed and reversed steering',()=>{
+  const c=car();
+  run(c,720,{reverse:true,gas:1});
+  assert.ok(c.vx<-5 && c.vx>-6.1);
+  assert.ok(c.spin.every(v=>v<0));
+  run(c,30,{reverse:true,gas:1,steer:1});
+  assert.ok(c.rate<0);
+});
