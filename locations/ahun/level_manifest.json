@@ -1,0 +1,10 @@
+{
+  "id":"DD-LOC-AHUN-01","name":"Big Akhun Touge","version":"0.1.0","status":"source_pipeline_ready_geometry_pending",
+  "coordinate_system":"WGS84",
+  "source":{"provider":"OpenStreetMap","license":"ODbL-1.0","attribution_required":true},
+  "reference_anchors":{"start_lat_lon":[43.540444,39.804925],"finish_lat_lon":[43.550395,39.843507]},
+  "art_direction":{"style":"underground street-drift documentary; stylized realism","palette":["graphite","cold asphalt gray","dirty concrete","faded white","tail-light red"],"lighting":["overcast ambient","headlights","street lamps","brake lights"],"surface_language":["worn asphalt","tire marks","weathered barriers","subtle grime"]},
+  "vehicle":{"id":"DD-CAR-LAUREL-C33-01","reference":"Nissan Laurel C33","branding":"unlicensed recognizable silhouette; no OEM marks"},
+  "geometry":{"centerline":"generated/route.geojson","road_network_context":"generated/network.geojson","elevation":null,"road_width_m":null,"barriers":null,"terrain_mesh":null,"note":"Do not invent missing elevation or width values."},
+  "gameplay":{"camera_initial":"top_down","camera_future":"third_person","surface_physics_profile":"mountain_asphalt","segments":[]}
+}

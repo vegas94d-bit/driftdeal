@@ -1,0 +1,127 @@
+name: Ahun geometry pipeline checks
+# Includes the high-resolution DEM intake validator and offline tests.
+
+on:
+  push:
+    branches:
+      - feature/ahun-level-package
+    paths:
+      - "tools/ahun/**"
+      - ".github/workflows/ahun-pipeline-tests.yml"
+  pull_request:
+    paths:
+      - "tools/ahun/**"
+      - ".github/workflows/ahun-pipeline-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile pipeline scripts
+        run: python -m py_compile tools/ahun/build_ahun.py tools/ahun/build_ahun_from_gpx.py tools/ahun/validate_ahun.py tools/ahun/geojson_to_blender.py tools/ahun/build_ahun_terrain.py tools/ahun/build_ahun_mesh.py tools/ahun/build_ahun_road_surface.py tools/ahun/test_ahun_road_surface.py tools/ahun/validate_ahun_dem.py tools/ahun/test_ahun_dem.py tools/ahun/compare_ahun_osm.py tools/ahun/validate_ahun_package.py tools/ahun/test_ahun_package.py tools/ahun/analyze_ahun_corridor.py tools/ahun/build_ahun_roadside_kit.py tools/ahun/build_ahun_vegetation_kit.py tools/ahun/build_ahun_scene_blockout.py tools/ahun/validate_ahun_surface_clearance.py tools/ahun/test_ahun_surface_clearance.py tools/ahun/export_ahun_physics_surface.py tools/ahun/test_export_ahun_physics_surface.py tools/ahun/ahun_surface_query.py tools/ahun/test_ahun_surface_query.py tools/ahun/test_ahun_gpx_import.py
+
+      - name: Install pipeline dependencies
+        run: python -m pip install -r tools/ahun/requirements-terrain.txt
+
+      - name: Run offline graph-builder tests
+        run: python -m unittest discover -s tools/ahun -p "test_*.py" -v
+
+      - name: Restore cached Ahun GPX source
+        uses: actions/cache@v4
+        with:
+          path: .cache/ahun/source.gpx
+          key: ahun-gpx-source-v1-${{ runner.os }}
+          restore-keys: |
+            ahun-gpx-source-v1-
+
+      - name: Download published Ahun GPX and build candidate geometry
+        run: python tools/ahun/build_ahun_from_gpx.py
+
+      - name: Validate candidate route
+        run: python tools/ahun/validate_ahun.py
+
+      - name: Compare GPX candidate against current OSM roads
+        run: python tools/ahun/compare_ahun_osm.py
+        timeout-minutes: 3
+        continue-on-error: true
+
+      - name: Build GEDTM30 terrain blockout
+        run: python tools/ahun/build_ahun_terrain.py
+
+      - name: Analyze broad terrain constraints beside the candidate route
+        run: python tools/ahun/analyze_ahun_corridor.py
+
+      - name: Build unplaced roadside art kit blockout
+        run: python tools/ahun/build_ahun_roadside_kit.py
+
+      - name: Build unplaced vegetation prototype library
+        run: python tools/ahun/build_ahun_vegetation_kit.py
+
+      - name: Build terrain-aligned 3D road ribbon and previews
+        run: python tools/ahun/build_ahun_mesh.py
+
+      - name: Export indexed physics surface from road geometry
+        run: python tools/ahun/export_ahun_physics_surface.py
+
+      - name: Screen road and shoulder clearance against terrain triangles
+        run: python tools/ahun/validate_ahun_surface_clearance.py
+
+      - name: Assemble first terrain, road and provisional forest scene
+        run: python tools/ahun/build_ahun_scene_blockout.py
+
+      - name: Upload route, GLB mesh and previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: ahun-3d-road-blockout
+          path: |
+            locations/ahun/generated/route.geojson
+            locations/ahun/generated/build_report.json
+            locations/ahun/generated/ahun_road_blockout.glb
+            locations/ahun/generated/ahun_physics_surface.npz
+            locations/ahun/generated/ahun_physics_surface_report.json
+            locations/ahun/generated/ahun_shoulder_blockout.glb
+            locations/ahun/generated/ahun_route_plan.png
+            locations/ahun/generated/ahun_road_width_detail.png
+            locations/ahun/generated/ahun_elevation_profile.png
+            locations/ahun/generated/mesh_report.json
+            locations/ahun/generated/ahun_road_station_profile.json
+            locations/ahun/generated/ahun_surface_clearance_report.json
+            locations/ahun/generated/ahun_shoulder_terrain_diagnostics.json
+            locations/ahun/generated/ahun_shoulder_cut_fill_candidates.geojson
+            locations/ahun/generated/ahun_terrain_blockout.glb
+            locations/ahun/generated/ahun_terrain_crop.tif
+            locations/ahun/generated/ahun_terrain_preview.png
+            locations/ahun/generated/ahun_terrain_3d_preview.png
+            locations/ahun/generated/ahun_terrain_report.json
+            locations/ahun/generated/ahun_corridor_analysis.json
+            locations/ahun/generated/ahun_terrain_candidates.geojson
+            locations/ahun/generated/ahun_terrain_candidate_zones.geojson
+            locations/ahun/generated/ahun_roadside_kit_blockout.glb
+            locations/ahun/generated/ahun_roadside_kit_report.json
+            locations/ahun/generated/ahun_roadside_kit_preview.png
+            locations/ahun/generated/ahun_vegetation_kit_blockout.glb
+            locations/ahun/generated/ahun_vegetation_kit_report.json
+            locations/ahun/generated/ahun_vegetation_kit_preview.png
+            locations/ahun/generated/ahun_environment_blockout.glb
+            locations/ahun/generated/ahun_environment_preview.png
+            locations/ahun/generated/ahun_environment_3d_preview.png
+            locations/ahun/generated/ahun_environment_report.json
+            locations/ahun/generated/ahun_terrain_candidates.png
+            locations/ahun/generated/ahun_osm_comparison.json
+            locations/ahun/generated/ahun_osm_comparison.png
+            locations/ahun/generated/ahun_osm_network.geojson
+          if-no-files-found: warn
+          retention-days: 14
