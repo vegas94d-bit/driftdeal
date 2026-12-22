@@ -23,7 +23,11 @@ export function step(c,input,sample){
   const co=Math.cos(c.yaw),si=Math.sin(c.yaw);
   const speed=Math.hypot(c.vx,c.vz);
   const steer=clamp(input.steer||0,-1,1);
-  c.steer=follow(c.steer,steer*.57/(1+.075*speed),steer?1.55:2.6);
+  // Keep the rack's full range available for catching rear slip at speed.
+  const slip=telemetry(c).slip;
+  const catchAmount=clamp(steer*slip/.24,0,1);
+  const limit=.57/(1+.075*speed*(1-catchAmount));
+  c.steer=follow(c.steer,steer*limit,!steer?2.6:steer*c.steer<0?3:1.55+catchAmount);
   c.brake=follow(c.brake,clamp(input.brake||0,0,1),6);
   c.gas=follow(c.gas,c.brake>.03?0:clamp(input.gas||0,0,1),4);
   c.lock=follow(c.lock,input.hand?1:0,input.hand?12:2.5);
@@ -64,7 +68,7 @@ export function step(c,input,sample){
   c.az+=.08*((co*fz-si*fx)/mass-c.az);
   c.vx+=DT*((fx-.48*speed*c.vx)/mass+normalG*center.nx);
   c.vz+=DT*((fz-.48*speed*c.vz)/mass+normalG*center.nz);
-  c.rate+=DT*(moment/inertia-.38*c.rate);
+  c.rate+=DT*(moment/inertia-.67*c.rate);
   if(speed<.08 && !c.gas && (c.brake>.15||c.lock>.1) && Math.abs(c.rate)<.08)
     c.vx=c.vz=c.rate=0;
   c.x+=DT*c.vx;

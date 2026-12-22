@@ -52,7 +52,8 @@ test('handbrake initiates slip, countersteer catches it and rear grip ramps back
   run(c,20,{gas:1,steer:1});
   assert.ok(c.lock>.5 && c.lock<.7);
   run(c,10,{gas:1,steer:-.6});
-  assert.ok(run(c,50,{steer:-.6}).slip<-.33);
+  assert.ok(run(c,20,{steer:-.6}).slip<-.30);
+  assert.ok(run(c,30,{steer:-.6}).slip>-.25);
   assert.equal(c.lock,0);
   assert.ok(Math.abs(run(c,180).slip)<.01);
 });
@@ -106,4 +107,38 @@ test('barrier contact dissipates inward velocity without locking tangential trav
   assert.ok(collide(c));
   assert.ok(c.vz<0 && c.vz>-3 && c.z<.02);
   assert.ok(Math.abs(c.vx-7)<1e-10);
+});
+
+test('at 65 km/h countersteering arrests the slide that otherwise becomes a spin',()=>{
+  function attempt(counter){
+    const c=car();
+    c.vx=18;
+    run(c,36,{steer:1,gas:.55});
+    run(c,26,{steer:1,gas:.55,hand:true});
+    run(c,10,{steer:1,gas:.55});
+    const held=run(c,48,{steer:counter,gas:.55});
+    const caught=run(c,36,{steer:counter,gas:.55});
+    return [held.slip,caught.slip];
+  }
+  const [held,caught]=attempt(-1);
+  assert.ok(held<-.4 && caught>-.3);
+  assert.ok(attempt(0)[1]<-.7);
+});
+
+test('binary controls sustain a powered slide for 1.5 s then unwind on flat asphalt',()=>{
+  const c=car();
+  c.vx=15;
+  for(let i=0;i<500;i++){
+    // Feedback belongs to this test driver only. The car gets ordinary key states.
+    const error=telemetry(c).slip+(i<330?.5:0);
+    const delta=1.55*error-.33*c.rate-c.steer;
+    const steer=i<65?1:Math.abs(delta)<.02?0:Math.sign(delta);
+    step(c,{gas:i<330?1:0,steer,hand:i>=32&&i<59},flat);
+    if(i>=120 && i<300){
+      const {speed,slip}=telemetry(c);
+      assert.ok(slip<-.40 && slip>-.57 && speed>7);
+      assert.ok(c.steer<0 && c.lock===0);
+    }
+  }
+  assert.ok(Math.abs(telemetry(c).slip)<.01 && Math.abs(c.rate)<.02);
 });

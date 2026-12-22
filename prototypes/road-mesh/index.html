@@ -32,6 +32,14 @@
   .drive{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#101b19e8;color:#eee;padding:10px 16px;border-radius:10px;display:flex;align-items:center;gap:14px;font-size:12px}
   .drive input{width:24vw;accent-color:#e8bc83}
   .driving :is(.panel,.hud,.note){display:none}
+  #race,#telemetry,#keys,#leave{display:none}
+  .racing .drive{display:none}
+  .racing :is(#race,#telemetry:not([hidden]),#keys,#leave){display:block;position:fixed;z-index:2;background:#101b19e8;padding:12px 16px;border-radius:10px}
+  #race{top:18px;left:18px;font-size:21px;font-weight:bold}
+  #telemetry{top:76px;left:18px;font:14px/1.65 monospace;white-space:pre}
+  #keys{left:50%;transform:translateX(-50%);bottom:14px;font-size:13px;width:max-content;max-width:95vw}
+  #leave{top:18px;right:18px}
+  #wheel{background:#e8bc83;color:#18211d}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}
@@ -49,9 +57,13 @@
   </div>
 </div>
 <div class="panel"><h2>Параметры геометрии</h2><div class="control"><label for="roadWidth">Ширина асфальта</label><output id="roadWidthValue">8 м</output><input id="roadWidth" type="range" min="6" max="18" step="0.5" value="8"></div><div class="control"><label for="shoulderWidth">Общая ширина основания</label><output id="shoulderWidthValue">11 м</output><input id="shoulderWidth" type="range" min="10" max="28" step="0.5" value="11"></div><div class="control"><label for="segments">Сегментация</label><output id="segmentsValue">700</output><input id="segments" type="range" min="150" max="1400" step="50" value="700"></div><div class="toggles"><button id="terrainToggle">Рельеф: вкл.</button><button id="forestToggle">Лес: вкл.</button><button id="guardrailToggle">Отбойники: вкл.</button><button id="shoulderToggle">Обочина: вкл.</button><button id="wireToggle">Сетка: выкл.</button><button id="topToggle">Вид сверху</button></div><button id="resetView">Сбросить камеру</button><button id="exportRoad">Экспорт геометрии JSON</button><label class="filepick">Загрузить GPX / GeoJSON / OSM JSON<input id="gpxFile" type="file" accept=".gpx,.geojson,.json,application/gpx+xml,application/geo+json,application/json,application/xml,text/xml"></label><label class="filepick">Загрузить DEM JSON<input id="demFile" type="file" accept=".json,application/json"></label><div class="segment-controls"><h2>Игровой фрагмент</h2><div class="segment-fields"><label>Начало, м<input id="segmentFrom" type="number" min="0" step="10" value="5550"></label><label>Конец, м<input id="segmentTo" type="number" min="10" step="10" value="6450"></label></div><div class="segment-actions"><button id="applySegment">Показать фрагмент</button><button id="showFullRoute">Весь маршрут</button></div><div class="status" id="segmentStatus">После загрузки маршрута будет выбран участок 5 550–6 450 м.</div><div class="status" id="forestStatus">Лес: ожидает построения.</div><div class="status" id="guardrailStatus">Отбойники: ожидают построения.</div></div><div class="status" id="routeStatus">Сейчас используется синтетическая тестовая трасса. GPX импортируется как план маршрута; для точных высот нужен DEM.</div><div class="stats" id="stats">Расчёт геометрии…</div><div class="muted">Изменения применяются к тестовой трассе сразу.</div></div><div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
-<div class="drive"><button id="play">▶ Проезд</button><button id="mode">Вид водителя</button><input id="driver" aria-label="Положение на дороге" type="range" min="0" max="990" step="any" value="0"><output id="chainage">0 м</output></div>
+<div id="race"></div><div id="telemetry"></div>
+<div id="keys">W газ · S тормоз · A/D руль · Space ручник · C камера · R возврат · Shift+R старт · H данные</div>
+<button id="leave">Выйти из машины</button>
+<div class="drive"><button id="wheel">За руль</button><button id="play">▶ Проезд</button><button id="mode">Вид водителя</button><input id="driver" aria-label="Положение на дороге" type="range" min="0" max="990" step="any" value="0"><output id="chainage">0 м</output></div>
 <div class="error" id="error"></div>
 <script type="module">
+import { createDrive } from './drive.mjs';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildRoadRibbon, toThreeGeometry } from './road-ribbon.mjs';
@@ -262,6 +274,7 @@ try {
     return map;
   });
 
+  let railRuns=[];
   function rebuildGuardrails() {
     for (const child of guardrailGroup.children) {
       child.geometry?.dispose();
@@ -280,6 +293,7 @@ try {
       exposureProbe: 5,
       minSegmentLength: 8
     });
+    railRuns=result.runs;
     for(const p of bendMarkers(result.runs)){
       const sign=new THREE.Mesh(new THREE.PlaneGeometry(.85,.85),
         new THREE.MeshBasicMaterial({map:signs[p.side>0?1:0]}));
@@ -715,6 +729,20 @@ try {
   };
   $('mode').onclick=()=>driverView(controls.enabled);
 
+  const drive=createDrive(THREE,scene,camera,sun);
+  function takeWheel(){
+    setPlaying(false);
+    driverView(true);
+    document.activeElement?.blur();
+    drive.enter(currentRibbons.stations,roadMesh,shoulderMesh,terrainGroup.children[0],railRuns);
+  }
+  $('wheel').onclick=takeWheel;
+  $('leave').onclick=()=>{
+    drive.exit();
+    camera.up.set(0,1,0);
+    driverView(false);
+  };
+
   if(demo){
     const {gpx,dem}=JSON.parse(demo.textContent);
     importedLocalRoute=resamplePolyline(projectGpxToLocal(parseGpx(gpx)),4);
@@ -723,9 +751,11 @@ try {
     demSampler=createGridHeightSampler(dem,{outside:'throw'});
     rebuildImportedRoute();
     $('routeStatus').textContent='Большой Ахун · GPX + DEM · локальная демка';
-    driverView(true);
+    takeWheel();
   }
   function animate(time) {
+    drive.frame(time);
+    if(drive.active && sun.shadow.needsUpdate)renderer.shadowMap.needsUpdate=true;
     if(playing){
       const seconds=Math.max(0,Math.min(.2,(time-previousTime)/1000));
       previousTime=time;
