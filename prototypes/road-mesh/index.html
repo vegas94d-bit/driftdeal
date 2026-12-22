@@ -40,6 +40,14 @@
   #keys{left:50%;transform:translateX(-50%);bottom:14px;font-size:13px;width:max-content;max-width:95vw}
   #leave{top:18px;right:18px}
   #wheel{background:#e8bc83;color:#18211d}
+  #race,#telemetry,#keys,#leave{font-family:"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+  .racing :is(#race,#telemetry:not([hidden]),#keys,#leave){background:linear-gradient(115deg,#101318ed,#12181fb8);border:1px solid #ffffff20;border-radius:6px;backdrop-filter:blur(8px)}
+  .racing #race{border-left:4px solid #ff6a42;padding:10px 16px;font-weight:650;font-size:19px}
+  .racing #telemetry{top:73px;font:12px/1.65 Consolas,monospace;color:#e5e9ec}
+  .racing #keys{padding:8px 14px;color:#c7cace;font-size:12px}
+  .racing #leave{font-size:12px;padding:9px 13px}
+  .cockpit::after{content:"";position:fixed;inset:auto 0 0;height:12vh;pointer-events:none;background:linear-gradient(180deg,#44525a 0%,#1d2931 20%,#080d12 23%,#1a2127 32%,#0b0f14 45%,#11161b 100%);clip-path:polygon(0 28%,14% 11%,34% 4%,66% 4%,86% 11%,100% 28%,100% 100%,0 100%)}
+  .cockpit::before{content:"";position:fixed;z-index:1;pointer-events:none;width:29vw;height:29vw;left:35.5vw;bottom:calc(10vh - 29vw);border:1.55vw solid #090b10;border-radius:50%;box-shadow:0 -2px 3px #44474b,inset 0 3px 4px #000}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}
@@ -63,6 +71,9 @@
 <div class="drive"><button id="wheel">За руль</button><button id="play">▶ Проезд</button><button id="mode">Вид водителя</button><input id="driver" aria-label="Положение на дороге" type="range" min="0" max="990" step="any" value="0"><output id="chainage">0 м</output></div>
 <div class="error" id="error"></div>
 <script type="module">
+import { dressSedan } from './coachwork.mjs';
+import { panorama, plant } from './hillside.mjs';
+import { paving, railSection, approach, locationBoards } from './pavement.mjs';
 import { createDrive } from './drive.mjs';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -77,7 +88,8 @@ import { bendMarkers, buildRoadsideInfrastructure } from './roadside-infrastruct
 const errorBox = document.getElementById('error');
 try {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xc3d1cf);
+  const sky=panorama(scene);
+  scene.background = new THREE.Color(0x899aa7);
   scene.fog = new THREE.Fog(0xc3d1cf, 900, 2600);
 
   const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 50000);
@@ -100,8 +112,8 @@ try {
   controls.minDistance = 90;
   controls.maxDistance = 20000;
 
-  scene.add(new THREE.HemisphereLight(0xdce7df, 0x4c5548, 2.0));
-  const sun = new THREE.DirectionalLight(0xffefd7, 2.4);
+  scene.add(new THREE.HemisphereLight(0xd3e0ff, 0x726556, 1.49));
+  const sun = new THREE.DirectionalLight(0xffd096, 2.85);
   sun.position.set(-360, 700, 260);
   sun.castShadow = false;
   sun.shadow.mapSize.set(2048, 2048);
@@ -126,6 +138,7 @@ try {
   }
   function terrainHeight(x,z) { return demSampler ? demSampler(x,z) : syntheticTerrainHeight(x,z); }
 
+  const groundMap=paving('ground'),gravel=paving('gravel');
   let surfaceHeight=terrainHeight, tile=null;
   function buildGradedTerrain() {
     const stations = currentRibbons.stations;
@@ -169,7 +182,7 @@ try {
     tile={...meshData.bounds,cols:meshData.columns-1,rows:meshData.rows-1};
     surfaceHeight=terrainSampler(meshData);
     const colors=[];
-    const low=new THREE.Color(0x303e29),mid=new THREE.Color(0x505c36),high=new THREE.Color(0x827359);
+    const low=new THREE.Color(0x637360),mid=new THREE.Color(0x93a072),high=new THREE.Color(0xc3ae87);
     for(let i=1;i<meshData.positions.length;i+=3){
       const x=meshData.positions[i-1],z=meshData.positions[i+1];
       const t=THREE.MathUtils.clamp(.43+.17*Math.sin(x*.45)*Math.cos(.27*z)+.15*Math.sin(.05*x+.2*z)+.23*Math.sin(x*37+z*13),0,1);
@@ -178,7 +191,10 @@ try {
     }
     const geometry=toThreeTerrainGeometry(THREE,meshData);
     geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-    const terrain=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0}));
+    const uv=[];
+    for(let i=0;i<meshData.positions.length;i+=3)uv.push(meshData.positions[i]/5,meshData.positions[i+2]/5);
+    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    const terrain=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({map:groundMap,vertexColors:true,roughness:1,metalness:0}));
     terrain.receiveShadow=true;
     terrainGroup.add(terrain);
     $('routeStatus').dataset.grading=
@@ -193,6 +209,7 @@ try {
   function rebuildForest() {
     if (!currentRibbons?.stations?.length) return;
     for (const child of forestGroup.children) {
+      child.dispose?.();
       child.geometry?.dispose();
       child.material?.dispose();
     }
@@ -214,43 +231,7 @@ try {
       maxSlope: 0.95
     });
     const count = forest.placements.length;
-    if (count) {
-      const trunkGeometry = new THREE.CylinderGeometry(0.28, 0.42, 4.5, 5);
-      const crownLowerGeometry = new THREE.DodecahedronGeometry(3.65, 1);
-      const crownUpperGeometry = new THREE.IcosahedronGeometry(3.25, 1);
-      const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x514536, roughness: 1 });
-      const crownMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
-      const upperMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
-      const trunks = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, count);
-      const lower = new THREE.InstancedMesh(crownLowerGeometry, crownMaterial, count);
-      const upper = new THREE.InstancedMesh(crownUpperGeometry, upperMaterial, count);
-      const dummy = new THREE.Object3D();
-      for (let i = 0; i < count; i++) {
-        const tree = forest.placements[i], scale = tree.scale;
-        dummy.rotation.set(0, tree.rotation, 0);
-        dummy.scale.set(scale, scale, scale);
-        dummy.position.set(tree.x, tree.y + 1.25 * scale, tree.z);
-        dummy.updateMatrix();
-        trunks.setMatrixAt(i, dummy.matrix);
-        dummy.scale.set(scale*1.14,scale*(.78+tree.tint*.32),scale*.92);
-        dummy.position.set(tree.x, tree.y + 5.1 * scale, tree.z);
-        dummy.updateMatrix();
-        lower.setMatrixAt(i, dummy.matrix);
-        dummy.position.set(tree.x+1.4*Math.cos(tree.rotation), tree.y + (7.5+Math.sin(tree.rotation))*scale, tree.z+1.4*Math.sin(tree.rotation));
-        dummy.updateMatrix();
-        upper.setMatrixAt(i, dummy.matrix);
-        const tint = new THREE.Color().setHSL(0.18 + (tree.tint-.82)*.36, .34, .12 + (tree.tint-.8)*.32);
-        lower.setColorAt(i, tint);
-        upper.setColorAt(i, tint.clone().multiplyScalar(1.13));
-      }
-      for (const mesh of [trunks, lower, upper]) {
-        mesh.instanceMatrix.needsUpdate = true;
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        forestGroup.add(mesh);
-      }
-    }
+    if(count)plant(forestGroup,forest.placements,stations,surfaceHeight);
     $('forestStatus').textContent =
       'Лес: ' + count.toLocaleString('ru-RU') + ' деревьев · исключено у дороги ' +
       forest.diagnostics.rejectedRoad + ' · крутые склоны ' + forest.diagnostics.rejectedSlope +
@@ -277,6 +258,7 @@ try {
   let railRuns=[];
   function rebuildGuardrails() {
     for (const child of guardrailGroup.children) {
+      child.dispose?.();
       child.geometry?.dispose();
       child.material?.dispose();
     }
@@ -294,6 +276,7 @@ try {
       minSegmentLength: 8
     });
     railRuns=result.runs;
+    if(importedLocalRoute)locationBoards(guardrailGroup,currentRibbons.stations,surfaceHeight);
     for(const p of bendMarkers(result.runs)){
       const sign=new THREE.Mesh(new THREE.PlaneGeometry(.85,.85),
         new THREE.MeshBasicMaterial({map:signs[p.side>0?1:0]}));
@@ -344,7 +327,7 @@ try {
       guardrailGroup.add(mesh);
     }
     if (beamItems.length) {
-      const geometry = new THREE.BoxGeometry(1, 0.18, 0.24);
+      const geometry = railSection();
       const material = new THREE.MeshStandardMaterial({ color: 0xaeb4ac, metalness: 0.30, roughness: 0.38 });
       const mesh = new THREE.InstancedMesh(geometry, material, beamItems.length);
       const dummy = new THREE.Object3D();
@@ -397,27 +380,7 @@ try {
   const $ = id => document.getElementById(id);
   const widthInput = $('roadWidth'), shoulderInput = $('shoulderWidth'), segmentsInput = $('segments');
 
-  // Ribbon UVs repeat every eight metres.
-  const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=512;
-  const ctx=canvas.getContext('2d');
-  const pixels=ctx.createImageData(512,512);
-  let seed=356;
-  for(let i=0;i<512*512;i++){
-    seed=Math.imul(seed,1664525)+1013904223|0;
-    const x=i%512;
-    const v=67+seed/1e8+6*Math.cos(x*Math.PI/32)+14*Math.pow(Math.abs(x/256-1),12);
-    pixels.data.set([v,v+2,v+3,255],i*4);
-  }
-  ctx.putImageData(pixels,0,0);
-  ctx.fillStyle='#ded9bf';
-  for(const x of [13,492])ctx.fillRect(x,0,7,512);
-  ctx.fillStyle='#e7daba';
-  ctx.fillRect(252,0,8,183);
-  const asphalt=new THREE.CanvasTexture(canvas);
-  asphalt.colorSpace=THREE.SRGBColorSpace;
-  asphalt.wrapT=THREE.RepeatWrapping;
-  asphalt.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  const asphalt=paving('road');
 
   function rebuildRoad() {
     const roadWidth = Number(widthInput.value);
@@ -439,23 +402,27 @@ try {
         return Math.atan(curvature * 3);
       }
     });
-    for (const child of roadGroup.children) {
+    roadGroup.traverse(child=>{
       child.geometry?.dispose();
       if (Array.isArray(child.material)) child.material.forEach(m=>m.dispose());
       else child.material?.dispose();
-    }
+    });
     roadGroup.clear();
     currentRibbons = ribbons;
     buildGradedTerrain();
     rebuildForest();
     rebuildGuardrails();
     shoulderMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.shoulder),
-      new THREE.MeshStandardMaterial({color:0x827565,roughness:1,side:THREE.DoubleSide,wireframe}));
+      new THREE.MeshStandardMaterial({map:gravel,roughness:1,side:THREE.DoubleSide,wireframe}));
     roadMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.road),
       new THREE.MeshStandardMaterial({color:0xffffff,map:asphalt,roughness:.96,metalness:.02,side:THREE.DoubleSide,wireframe}));
     shoulderMesh.receiveShadow = roadMesh.receiveShadow = true;
     roadMesh.castShadow = false;
     roadGroup.add(shoulderMesh,roadMesh);
+    for(const finish of [false,true]){
+      roadMesh.add(approach(ribbons.road,roadMesh.material,finish));
+      shoulderMesh.add(approach(ribbons.shoulder,shoulderMesh.material,finish));
+    }
     $('roadWidthValue').textContent = roadWidth.toFixed(1)+' м';
     $('shoulderWidthValue').textContent = shoulderWidth.toFixed(1)+' м';
     $('segmentsValue').textContent = String(Number(segmentsInput.value));
@@ -699,7 +666,8 @@ try {
     $('mode').textContent=active?'Обзор':'Вид водителя';
     camera.fov=active?68:48;
     camera.updateProjectionMatrix();
-    scene.fog=new THREE.Fog(0xc3d1cf,active?12:900,active?165:2600);
+    sky.visible=active;
+    scene.fog=new THREE.Fog(0xb9aead,active?16:900,active?158:2600);
     if(!active) {
       focusRoute(currentRibbons.stations.map(s=>new THREE.Vector3(s.x,s.y,s.z)));
       return;
@@ -730,6 +698,9 @@ try {
   $('mode').onclick=()=>driverView(controls.enabled);
 
   const drive=createDrive(THREE,scene,camera,sun);
+  // createDrive adds a single unparented chassis. Its pivots remain controller-owned.
+  const chassis=scene.children.at(-1);
+  dressSedan(chassis);
   function takeWheel(){
     setPlaying(false);
     driverView(true);
@@ -766,6 +737,8 @@ try {
     }
     requestAnimationFrame(animate);
     if(controls.enabled)controls.update();
+    document.body.classList.toggle('cockpit',drive.active && !chassis.visible);
+    sky.position.copy(camera.position);
     renderer.render(scene, camera);
   }
   animate();
