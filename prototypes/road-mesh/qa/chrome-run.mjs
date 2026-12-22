@@ -29,7 +29,7 @@ async function ev(expression){
 }
 async function shot(name){
   const {data}=await call('Page.captureScreenshot',{format:'jpeg',quality:92});
-  writeFileSync(new URL(name+'.jpg',url),Buffer.from(data,'base64'));
+  writeFileSync(new URL(file.split(/[\\/]/).at(-1).replace('.html','-')+name+'.jpg',url),Buffer.from(data,'base64'));
 }
 async function key(code,pressed){
   await call('Input.dispatchKeyEvent',{type:pressed?'keyDown':'keyUp',code});
@@ -37,11 +37,19 @@ async function key(code,pressed){
 const pose=()=>ev('JSON.parse(document.getElementById("telemetry").dataset.pose)');
 try{
   await call('Runtime.enable');
+  await call('Page.enable');
+  await call('Network.enable');
+  await call('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+  await call('Page.addScriptToEvaluateOnNewDocument',{source:'('+meter.toString()+')()'});
   await call('Page.navigate',{url:url.href});
   await wait(1200);
   for(let i=0;i<60&&!await ev('!!document.querySelector("#telemetry")?.dataset.pose');i++)await wait(250);
   console.log(await ev('document.querySelector("#error").innerText'));
-  console.log(await pose());
+  console.log(await ev(`(()=>{
+    const c=document.querySelector('canvas'),gl=c.getContext('webgl2');
+    return [c.width,c.height,gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)];
+  })()`));
+  await ev('window.renderSamples=[]');
   if(mode==='smoke'){
     await shot('start');
     await key('KeyW',true);
@@ -100,16 +108,18 @@ try{
       window.line=JSON.parse(await blob.text()).stations;
     })()`);
     await ev('('+pilot.toString()+')('+JSON.stringify(mode)+')');
+    const apex=await ev('line.reduce((a,b)=>Math.abs(a.bankRadians)>Math.abs(b.bankRadians)?a:b).distance');
+    console.log('banked bend',apex);
     let shots=0;
-    for(let i=0;i<140;i++){
-      await wait(mode==='slide'?150:1000);
+    for(let i=0;i<1400;i++){
+      await wait(mode==='slide'?90:100);
       const p=await pose();
-      if(i%10===0)console.log('metres',p.progress.toFixed(1),p.speed.toFixed(1));
+      if(i%150===0)console.log('metres',p.progress.toFixed(1),p.speed.toFixed(1));
       if(mode==='slide' && p.progress>17){
         console.log('slide',p.progress.toFixed(1),Math.round(57*p.slip),p.kind);
         if(Math.abs(p.slip)>.22 && !shots++)await shot('slide');
       }
-      if(mode==='route' && p.progress>[182,425,728][shots])await shot('corner'+(++shots));
+      if(mode==='route' && p.progress>[182,425,728].concat(apex-6).sort((a,b)=>a-b)[shots])await shot('corner'+(++shots));
       if(p.finished||await ev('window.done'))break;
     }
     const metrics=await ev('window.metrics'),end=await pose();
@@ -129,6 +139,13 @@ try{
       assert.ok((await pose()).progress<5);
     }
   }
+  const stats=await ev(`(()=>{
+    const f=renderSamples.filter(a=>a[1]>0);
+    const mean=i=>f.reduce((s,a)=>s+a[i],0)/f.length;
+    return {frames:f.length,fps:1000/mean(0),ms:mean(0),p95:f.map(a=>a[0]).sort((a,b)=>a-b)[Math.floor(f.length*.95)],calls:mean(1),triangles:mean(2)};
+  })()`);
+  console.log('render',stats);
+  assert.ok(stats.frames>10);
   assert.deepEqual(errors,[]);
 }finally{
   await call('Page.navigate',{url:'about:blank'});
@@ -174,4 +191,26 @@ function pilot(mode){
     }else requestAnimationFrame(control);
   }
   control();
+}
+
+// Include shadow passes, and multiply indexed and array counts by instance count.
+function meter(){
+  let calls=0,triangles=0,previous;
+  window.renderSamples=[];
+  const proto=WebGL2RenderingContext.prototype;
+  for(const name of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced']){
+    const draw=proto[name];
+    proto[name]=function(...args){
+      calls++;
+      if(args[0]===4)triangles+=args[name.includes('Arrays')?2:1]*(name.endsWith('Instanced')?args.at(-1):1)/3;
+      return draw.apply(this,args);
+    };
+  }
+  function frame(t){
+    if(previous)window.renderSamples.push([t-previous,calls,triangles]);
+    previous=t;
+    calls=triangles=0;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
 }
