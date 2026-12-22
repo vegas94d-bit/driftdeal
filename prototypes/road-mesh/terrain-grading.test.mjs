@@ -43,3 +43,12 @@ test("generates dense corridor vertices at edges and 8–60m offsets",()=>{
   for(const d of [8,16,24,36,60])assert.ok(points.some(p=>Math.abs(p.lateral)===d));
   assert.ok(points.length>straight.length*10);
 });
+
+test("station lookup crosses negative grid boundaries and respects the distance limit",()=>{
+  const stations=straight.map(p=>({...p,x:p.x-11,z:-.1}));
+  const {samples}=gradeTerrainCorridor({stations,maxDistance:10,samples:[
+    {x:0,z:.1,y:0},{x:-11,z:-10.1,y:30},{x:-11,z:-10.2,y:30}
+  ]});
+  assert.deepEqual(samples.map(p=>p.constrained),[true,true,false]);
+  assert.equal(samples[0].y,9.81);
+});

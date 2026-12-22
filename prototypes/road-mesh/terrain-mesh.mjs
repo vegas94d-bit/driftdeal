@@ -143,3 +143,24 @@ export function minimumGap(strip, height) {
   }
   return gap;
 }
+
+// Keep a cell only when all four corners fit inside one station's disc.
+// Convexity then guarantees the entire face lies inside the corridor.
+export function corridorIndices(mesh,stations,radius=50) {
+  const {columns,rows,bounds,diagnostics,indices}=mesh;
+  const dx=diagnostics.gridSpacingX,dz=diagnostics.gridSpacingZ;
+  const keep=new Uint8Array((columns-1)*(rows-1));
+  for(const p of stations){
+    const x=p.x-bounds.minX,z=p.z-bounds.minZ;
+    const first=Math.max(0,Math.ceil((z-radius)/dz));
+    const last=Math.min(rows-2,Math.floor((z+radius)/dz)-1);
+    for(let j=first;j<=last;j++){
+      const farZ=Math.max(Math.abs(j*dz-z),Math.abs((j+1)*dz-z));
+      const span=Math.sqrt(Math.max(0,radius**2-farZ**2));
+      const lo=Math.max(0,Math.ceil((x-span)/dx));
+      const hi=Math.min(columns-1,Math.floor((x+span)/dx));
+      if(hi>lo)keep.fill(1,j*(columns-1)+lo,j*(columns-1)+hi);
+    }
+  }
+  return indices.filter((_,i)=>keep[Math.floor(i/6)]);
+}

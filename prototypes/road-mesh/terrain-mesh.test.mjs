@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { terrainSampler, minimumGap, buildGradedTerrainMesh, toThreeTerrainGeometry } from "./terrain-mesh.mjs";
+import { corridorIndices, terrainSampler, minimumGap, buildGradedTerrainMesh, toThreeTerrainGeometry } from "./terrain-mesh.mjs";
 
 const stations = [
   { x: 0, z: 0, y: 10, roadW: 6.5, shoulderW: 8 },
@@ -97,4 +97,14 @@ test("clearance uses the actual terrain triangles and samples between edges",()=
   assert.equal(height(1,1),0);
   assert.throws(()=>height(2,0),/outside/);
   assert.equal(minimumGap({leftEdge:[{x:-1,z:-1,y:3}],rightEdge:[{x:1,z:1,y:3}]},height),-1);
+});
+
+test("50 m corridor excludes bounding box corners and caps the route ends",()=>{
+  const stations=[{x:0,z:0,y:0},{x:0,z:40,y:0},{x:40,z:40,y:0}];
+  const mesh=buildGradedTerrainMesh({originX:-60,originZ:-60,columns:33,rows:33,
+    spacingX:5,spacingZ:5,elevations:Array(1089).fill(0),stations,foundationHalfWidth:5});
+  const indices=corridorIndices(mesh,stations);
+  assert.ok(indices.length>0 && indices.length<mesh.indices.length);
+  for(const i of indices)assert.ok(stations.some(p=>Math.hypot(
+    mesh.positions[3*i]-p.x,mesh.positions[3*i+2]-p.z)<=50));
 });

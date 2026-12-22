@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildRoadsideInfrastructure } from "./roadside-infrastructure.mjs";
+import { bendMarkers, buildRoadsideInfrastructure } from "./roadside-infrastructure.mjs";
 
 function arcStations(count=41,radius=45){
   return Array.from({length:count},(_,i)=>{
@@ -75,4 +75,13 @@ test("radius uses the entire tangent span and beam height follows the bank",()=>
   const {rails}=buildRoadsideInfrastructure({stations,sampleHeight:()=>0});
   assert.ok(rails.length>0);
   assert.ok(rails.every(p=>Math.abs(p.y-(12+.72+7.15*.08))<1e-6));
+});
+
+test("chevrons face sharp outer bends only, with at least twelve metres separation",()=>{
+  const {runs}=buildRoadsideInfrastructure({stations:arcStations(),sampleHeight:()=>0});
+  const markers=bendMarkers(runs);
+  assert.ok(markers.length>=2);
+  assert.ok(markers.slice(1).every((p,i)=>Math.hypot(p.x-markers[i].x,p.z-markers[i].z)>=12));
+  assert.equal(bendMarkers(runs.map(run=>({...run,side:-run.side}))).length,0);
+  assert.equal(bendMarkers([{points:straightStations(),side:1}]).length,0);
 });

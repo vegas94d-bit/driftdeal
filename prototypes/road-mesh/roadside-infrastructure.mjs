@@ -61,3 +61,19 @@ export function buildRoadsideInfrastructure({
   const rails=sampledRuns.flatMap(run=>run.points);
   return {rails,runs:sampledRuns,diagnostics:{candidateCount:candidates.length,railSampleCount:rails.length,runCount:runs.length,outerBendSamples,exposedSamples,postSpacing,bendRadius,terrainDrop}};
 }
+
+// Only mark sustained sharp outer bends. A drop alone gives no direction cue.
+export function bendMarkers(runs) {
+  const markers=[];
+  for(const {points,side} of runs){
+    let last=null;
+    for(let i=2;i<points.length-2;i++){
+      const a=points[i-2],b=points[i+2],p=points[i];
+      const turn=Math.atan2(a.tx*b.tz-a.tz*b.tx,a.tx*b.tx+a.tz*b.tz);
+      if(turn*side<=distance(a,b)/75 || (last && distance(last,p)<12))continue;
+      markers.push(p);
+      last=p;
+    }
+  }
+  return markers;
+}

@@ -56,3 +56,9 @@ test("invalid inputs are rejected", () => {
   assert.throws(() => buildForestPlacements({ stations: road, sampleHeight: flat, density: 0 }), /density/);
   assert.throws(() => buildForestPlacements({ stations: road, sampleHeight: flat, seed: 1.5 }), /seed/);
 });
+
+test("tree centres leave a canopy allowance inside the corridor",()=>{
+  const {placements}=buildForestPlacements({stations:road,sampleHeight:flat,spacing:6,maxDistance:42});
+  assert.ok(placements.length>0);
+  assert.ok(placements.every(t=>road.some(p=>Math.hypot(p.x-t.x,p.z-t.z)<=42)));
+});

@@ -24,6 +24,7 @@ export function buildForestPlacements({
   spacing = 17,
   roadClearance = 8,
   margin = 95,
+  maxDistance = Infinity,
   seed = 41,
   density = 0.72,
   maxSlope = 0.9
@@ -67,6 +68,8 @@ export function buildForestPlacements({
       const z = (gz + 0.18 + hash01(gx, gz, seed + 23) * 0.64) * spacing;
       if (x < minX || x > maxX || z < minZ || z > maxZ) continue;
 
+      if(Number.isFinite(maxDistance) &&
+          !stations.some(p=>(x-p.x)**2+(z-p.z)**2<=maxDistance**2)) continue;
       let nearest = Infinity;
       for (let i = 0; i < stations.length - 1; i++) {
         const a = stations[i], b = stations[i + 1];

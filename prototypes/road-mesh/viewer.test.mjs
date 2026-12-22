@@ -20,7 +20,7 @@ test("viewer references existing local modules and controls",()=>{
 
 test("terrain group is initialized before its first build and DEM coverage is checked",()=>{
   const declaration=html.indexOf("const terrainGroup");
-  const firstBuild=html.indexOf("buildTerrain();",declaration);
+  const firstBuild=html.indexOf("buildGradedTerrain();",declaration);
   assert.ok(declaration>=0&&firstBuild>declaration,"terrain group must exist before initial terrain build");
   assert.ok(html.includes("assertDemCoverage(importedLocalRoute,parsed)"),"DEM must cover the imported route");
   assert.ok(html.includes("createGridHeightSampler(parsed,{outside:'throw'})"),"DEM extrapolation outside source coverage must be rejected");
@@ -28,7 +28,7 @@ test("terrain group is initialized before its first build and DEM coverage is ch
   assert.ok(html.includes("parseGeoJsonRoute(parsed)"),"viewer must accept GeoJSON route files");
   assert.ok(html.includes("parseOverpassRoute(parsed)"),"viewer must accept Overpass OSM JSON route files");
   assert.ok(html.includes("geojson|json"),"viewer must detect GeoJSON file extensions");
-  assert.ok(html.includes("if(!demData) buildTerrain()"),"synthetic terrain should expand to imported route bounds");
+  assert.ok(html.includes("const source=demData??"),"synthetic terrain should expand to imported route bounds");
 });
 
 test("viewer can extract and display an isolated chainage-bounded gameplay segment",()=>{
@@ -47,10 +47,10 @@ test("viewer builds a cropped graded DEM terrain mesh around the active road",()
   assert.ok(html.includes("buildGradedTerrainMesh({"),"viewer must build terrain through the corridor grading module");
   assert.ok(html.includes("foundationHalfWidth:Math.max(...stations.map(s=>s.shoulderW/2))"),
     "grading foundation must follow the actual road base width");
-  assert.ok(html.includes("const margin = 65"),"terrain tile must be cropped around the active segment");
-  assert.ok(html.includes("demData.values[(row0+row)*demData.width+col0+column]"),
+  assert.ok(html.includes("const margin = 50"),"terrain tile must be cropped around the active segment");
+  assert.ok(html.includes("source.values[(row0+row)*source.width+col0+column]"),
     "cropped DEM must preserve source row-major indexing");
-  assert.ok(html.includes("if(demData) buildGradedTerrain();"),
+  assert.ok(html.includes("buildGradedTerrain();"),
     "both segment and whole-route rebuilds must regenerate graded terrain");
   assert.ok(html.includes("meshData.grading.maxCut")&&html.includes("meshData.grading.maxFill"),
     "viewer must expose cut/fill diagnostics");
@@ -86,7 +86,7 @@ test("guardrail posts adapt to local terrain height instead of floating above ex
 });
 
 test("viewer grades before placement and aligns beams in three dimensions",()=>{
-  assert.match(html,/if\(demData\) buildGradedTerrain\(\);\s+rebuildForest\(\);\s+rebuildGuardrails\(\);/);
+  assert.match(html,/buildGradedTerrain\(\);\s+rebuildForest\(\);\s+rebuildGuardrails\(\);/);
   assert.equal(html.match(/sampleHeight: surfaceHeight/g)?.length,2);
   assert.ok(html.includes('minimumGap(ribbons.road,surfaceHeight)'));
   assert.ok(html.includes("Math.hypot(dx, dy, dz)"));
