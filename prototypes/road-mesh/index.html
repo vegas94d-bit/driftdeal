@@ -29,6 +29,9 @@
   .filepick{display:block;margin:10px 0 5px}
   .filepick input{width:100%;font-size:10px;color:#b9c5b9}
   .status{font-size:10px;color:#b9c5b9;line-height:1.4;margin-top:6px}
+  .drive{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#101b19e8;color:#eee;padding:10px 16px;border-radius:10px;display:flex;align-items:center;gap:14px;font-size:12px}
+  .drive input{width:24vw;accent-color:#e8bc83}
+  .driving :is(.panel,.hud,.note){display:none}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}
@@ -45,7 +48,8 @@
     <span><i class="key" style="background:#52634f"></i>рельеф</span>
   </div>
 </div>
-<div class="panel"><h2>Параметры геометрии</h2><div class="control"><label for="roadWidth">Ширина асфальта</label><output id="roadWidthValue">12 м</output><input id="roadWidth" type="range" min="6" max="18" step="0.5" value="12"></div><div class="control"><label for="shoulderWidth">Общая ширина основания</label><output id="shoulderWidthValue">18 м</output><input id="shoulderWidth" type="range" min="10" max="28" step="0.5" value="18"></div><div class="control"><label for="segments">Сегментация</label><output id="segmentsValue">700</output><input id="segments" type="range" min="150" max="1400" step="50" value="700"></div><div class="toggles"><button id="terrainToggle">Рельеф: вкл.</button><button id="forestToggle">Лес: вкл.</button><button id="guardrailToggle">Отбойники: вкл.</button><button id="shoulderToggle">Обочина: вкл.</button><button id="wireToggle">Сетка: выкл.</button><button id="topToggle">Вид сверху</button></div><button id="resetView">Сбросить камеру</button><button id="exportRoad">Экспорт геометрии JSON</button><label class="filepick">Загрузить GPX / GeoJSON / OSM JSON<input id="gpxFile" type="file" accept=".gpx,.geojson,.json,application/gpx+xml,application/geo+json,application/json,application/xml,text/xml"></label><label class="filepick">Загрузить DEM JSON<input id="demFile" type="file" accept=".json,application/json"></label><div class="segment-controls"><h2>Игровой фрагмент</h2><div class="segment-fields"><label>Начало, м<input id="segmentFrom" type="number" min="0" step="10" value="5550"></label><label>Конец, м<input id="segmentTo" type="number" min="10" step="10" value="6450"></label></div><div class="segment-actions"><button id="applySegment">Показать фрагмент</button><button id="showFullRoute">Весь маршрут</button></div><div class="status" id="segmentStatus">После загрузки маршрута будет выбран участок 5 550–6 450 м.</div><div class="status" id="forestStatus">Лес: ожидает построения.</div><div class="status" id="guardrailStatus">Отбойники: ожидают построения.</div></div><div class="status" id="routeStatus">Сейчас используется синтетическая тестовая трасса. GPX импортируется как план маршрута; для точных высот нужен DEM.</div><div class="stats" id="stats">Расчёт геометрии…</div><div class="muted">Изменения применяются к тестовой трассе сразу.</div></div><div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
+<div class="panel"><h2>Параметры геометрии</h2><div class="control"><label for="roadWidth">Ширина асфальта</label><output id="roadWidthValue">8 м</output><input id="roadWidth" type="range" min="6" max="18" step="0.5" value="8"></div><div class="control"><label for="shoulderWidth">Общая ширина основания</label><output id="shoulderWidthValue">11 м</output><input id="shoulderWidth" type="range" min="10" max="28" step="0.5" value="11"></div><div class="control"><label for="segments">Сегментация</label><output id="segmentsValue">700</output><input id="segments" type="range" min="150" max="1400" step="50" value="700"></div><div class="toggles"><button id="terrainToggle">Рельеф: вкл.</button><button id="forestToggle">Лес: вкл.</button><button id="guardrailToggle">Отбойники: вкл.</button><button id="shoulderToggle">Обочина: вкл.</button><button id="wireToggle">Сетка: выкл.</button><button id="topToggle">Вид сверху</button></div><button id="resetView">Сбросить камеру</button><button id="exportRoad">Экспорт геометрии JSON</button><label class="filepick">Загрузить GPX / GeoJSON / OSM JSON<input id="gpxFile" type="file" accept=".gpx,.geojson,.json,application/gpx+xml,application/geo+json,application/json,application/xml,text/xml"></label><label class="filepick">Загрузить DEM JSON<input id="demFile" type="file" accept=".json,application/json"></label><div class="segment-controls"><h2>Игровой фрагмент</h2><div class="segment-fields"><label>Начало, м<input id="segmentFrom" type="number" min="0" step="10" value="5550"></label><label>Конец, м<input id="segmentTo" type="number" min="10" step="10" value="6450"></label></div><div class="segment-actions"><button id="applySegment">Показать фрагмент</button><button id="showFullRoute">Весь маршрут</button></div><div class="status" id="segmentStatus">После загрузки маршрута будет выбран участок 5 550–6 450 м.</div><div class="status" id="forestStatus">Лес: ожидает построения.</div><div class="status" id="guardrailStatus">Отбойники: ожидают построения.</div></div><div class="status" id="routeStatus">Сейчас используется синтетическая тестовая трасса. GPX импортируется как план маршрута; для точных высот нужен DEM.</div><div class="stats" id="stats">Расчёт геометрии…</div><div class="muted">Изменения применяются к тестовой трассе сразу.</div></div><div class="note">ЛКМ — вращение · ПКМ — панорама · колесо — масштаб</div>
+<div class="drive"><button id="mode">Вид водителя</button><input id="driver" aria-label="Положение на дороге" type="range" min="0" max="990" value="0"><output id="chainage">0 м</output></div>
 <div class="error" id="error"></div>
 <script type="module">
 import * as THREE from 'three';
@@ -54,15 +58,15 @@ import { buildRoadRibbon, toThreeGeometry } from './road-ribbon.mjs';
 import { parseGpx, parseGeoJsonRoute, parseOverpassRoute, projectGpxToLocal, resamplePolyline, createGridHeightSampler } from './route-import.mjs';
 import { alignRouteToTerrain } from './terrain-analysis.mjs';
 import { buildGameplaySegment } from './segment-package.mjs';
-import { buildGradedTerrainMesh, toThreeTerrainGeometry } from './terrain-mesh.mjs';
+import { terrainSampler, minimumGap, buildGradedTerrainMesh, toThreeTerrainGeometry } from './terrain-mesh.mjs';
 import { buildForestPlacements } from './scene-dressing.mjs';
 import { buildRoadsideInfrastructure } from './roadside-infrastructure.mjs';
 
 const errorBox = document.getElementById('error');
 try {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x9aa59a);
-  scene.fog = new THREE.Fog(0x9aa59a, 900, 2600);
+  scene.background = new THREE.Color(0xc3d1cf);
+  scene.fog = new THREE.Fog(0xc3d1cf, 900, 2600);
 
   const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 50000);
   const defaultCamera = new THREE.Vector3(520, 430, 690);
@@ -87,13 +91,17 @@ try {
   scene.add(new THREE.HemisphereLight(0xdce7df, 0x4c5548, 2.0));
   const sun = new THREE.DirectionalLight(0xffefd7, 2.4);
   sun.position.set(-360, 700, 260);
-  sun.castShadow = true;
+  sun.castShadow = false;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.left = -900;
   sun.shadow.camera.right = 900;
   sun.shadow.camera.top = 900;
   sun.shadow.camera.bottom = -900;
-  scene.add(sun);
+  sun.shadow.camera.far=2000;
+  sun.shadow.normalBias=.045;
+  sun.shadow.bias=-.00015;
+  renderer.shadowMap.autoUpdate=false;
+  scene.add(sun,sun.target);
 
   // Deterministic terrain used only to validate the road/terrain layering.
   let demData = null, demSampler = null, importedLocalRoute = null, alignedRoutePoints = null;
@@ -156,6 +164,7 @@ try {
 
   // Build a DEM-backed, road-graded terrain tile around the currently visible road.
   // Crop first: the grading solver compares terrain vertices against route stations.
+  let surfaceHeight=terrainHeight, tile=null;
   function buildGradedTerrain() {
     if (!demData || !currentRibbons?.stations?.length) return false;
     const stations = currentRibbons.stations;
@@ -180,7 +189,9 @@ try {
       columns,rows,spacingX:demData.spacingX,spacingZ:demData.spacingZ,
       elevations:values,stations,
       foundationHalfWidth:Math.max(...stations.map(s=>s.shoulderW/2)),
-      refineFactor:Math.min(2,Math.max(1,Math.floor(12/Math.max(demData.spacingX,demData.spacingZ)))),
+      refineFactor:Math.min(16,Math.ceil(Math.max(demData.spacingX,demData.spacingZ)/2.5),
+        Math.max(1,Math.floor(Math.sqrt(400000/(columns*rows))))),
+      flatMargin:3.4,roadDatumOffset:0.06,
       maxDistance:60
     });
     for(const child of terrainGroup.children){
@@ -189,10 +200,13 @@ try {
       else child.material?.dispose();
     }
     terrainGroup.clear();
+    tile=meshData.bounds;
+    surfaceHeight=terrainSampler(meshData);
     const colors=[];
-    const low=new THREE.Color(0x354637),mid=new THREE.Color(0x596a51),high=new THREE.Color(0x7c8068);
+    const low=new THREE.Color(0x303e29),mid=new THREE.Color(0x505c36),high=new THREE.Color(0x827359);
     for(let i=1;i<meshData.positions.length;i+=3){
-      const t=THREE.MathUtils.clamp((meshData.positions[i]+10)/145,0,1);
+      const x=meshData.positions[i-1],z=meshData.positions[i+1];
+      const t=THREE.MathUtils.clamp(.43+.17*Math.sin(x*.45)*Math.cos(.27*z)+.15*Math.sin(.05*x+.2*z)+.23*Math.sin(x*37+z*13),0,1);
       const color=t<.55?low.clone().lerp(mid,t/.55):mid.clone().lerp(high,(t-.55)/.45);
       colors.push(color.r,color.g,color.b);
     }
@@ -218,17 +232,14 @@ try {
     }
     forestGroup.clear();
     const stations = currentRibbons.stations;
-    const bounds = demData ? {
-      minX: demData.originX + 2 * demData.spacingX,
-      maxX: demData.originX + (demData.width - 3) * demData.spacingX,
-      minZ: demData.originZ + 2 * demData.spacingZ,
-      maxZ: demData.originZ + (demData.height - 3) * demData.spacingZ
+    const bounds = tile ? {
+      minX:tile.minX+2,maxX:tile.maxX-2,minZ:tile.minZ+2,maxZ:tile.maxZ-2
     } : null;
     const forest = buildForestPlacements({
       stations,
-      sampleHeight: terrainHeight,
+      sampleHeight: surfaceHeight,
       bounds,
-      spacing: demData ? Math.max(14, Math.min(24, Math.max(demData.spacingX, demData.spacingZ) * 2)) : 18,
+      spacing: tile ? Math.max(6,Math.sqrt((tile.maxX-tile.minX)*(tile.maxZ-tile.minZ)/18000)) : 18,
       roadClearance: 9,
       margin: 115,
       seed: 20261220,
@@ -237,12 +248,12 @@ try {
     });
     const count = forest.placements.length;
     if (count) {
-      const trunkGeometry = new THREE.CylinderGeometry(0.28, 0.42, 3.1, 5);
-      const crownLowerGeometry = new THREE.ConeGeometry(2.8, 6.2, 6);
-      const crownUpperGeometry = new THREE.ConeGeometry(2.15, 5.2, 6);
+      const trunkGeometry = new THREE.CylinderGeometry(0.28, 0.42, 4.5, 5);
+      const crownLowerGeometry = new THREE.DodecahedronGeometry(3.65, 1);
+      const crownUpperGeometry = new THREE.IcosahedronGeometry(3.25, 1);
       const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x514536, roughness: 1 });
-      const crownMaterial = new THREE.MeshStandardMaterial({ color: 0x314b35, roughness: 1 });
-      const upperMaterial = new THREE.MeshStandardMaterial({ color: 0x3e5b3e, roughness: 1 });
+      const crownMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
+      const upperMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
       const trunks = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, count);
       const lower = new THREE.InstancedMesh(crownLowerGeometry, crownMaterial, count);
       const upper = new THREE.InstancedMesh(crownUpperGeometry, upperMaterial, count);
@@ -251,23 +262,24 @@ try {
         const tree = forest.placements[i], scale = tree.scale;
         dummy.rotation.set(0, tree.rotation, 0);
         dummy.scale.set(scale, scale, scale);
-        dummy.position.set(tree.x, tree.y + 1.55 * scale, tree.z);
+        dummy.position.set(tree.x, tree.y + 1.25 * scale, tree.z);
         dummy.updateMatrix();
         trunks.setMatrixAt(i, dummy.matrix);
-        dummy.position.set(tree.x, tree.y + 4.0 * scale, tree.z);
+        dummy.scale.set(scale*1.14,scale*(.78+tree.tint*.32),scale*.92);
+        dummy.position.set(tree.x, tree.y + 5.1 * scale, tree.z);
         dummy.updateMatrix();
         lower.setMatrixAt(i, dummy.matrix);
-        dummy.position.set(tree.x, tree.y + 7.0 * scale, tree.z);
+        dummy.position.set(tree.x+1.4*Math.cos(tree.rotation), tree.y + (7.5+Math.sin(tree.rotation))*scale, tree.z+1.4*Math.sin(tree.rotation));
         dummy.updateMatrix();
         upper.setMatrixAt(i, dummy.matrix);
-        const tint = new THREE.Color().setHSL(0.30 + tree.tint * 0.018, 0.25 + tree.tint * 0.12, 0.19 + tree.tint * 0.055);
+        const tint = new THREE.Color().setHSL(0.18 + (tree.tint-.82)*.36, .34, .12 + (tree.tint-.8)*.32);
         lower.setColorAt(i, tint);
         upper.setColorAt(i, tint.clone().multiplyScalar(1.13));
       }
       for (const mesh of [trunks, lower, upper]) {
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        mesh.castShadow = false;
+        mesh.castShadow = true;
         mesh.receiveShadow = true;
         forestGroup.add(mesh);
       }
@@ -289,7 +301,7 @@ try {
     if (!currentRibbons?.stations?.length) return;
     const result = buildRoadsideInfrastructure({
       stations: currentRibbons.stations,
-      sampleHeight: terrainHeight,
+      sampleHeight: surfaceHeight,
       guardrailOffset: 1.15,
       postSpacing: 2.5,
       beamHeight: 0.72,
@@ -299,17 +311,24 @@ try {
       minSegmentLength: 8
     });
     const postItems = result.rails;
+    const reflectors = postItems.filter((p,i)=>i%4===0);
+    if(reflectors.length){
+      const reflect=new THREE.InstancedMesh(new THREE.BoxGeometry(.14,.11,.14),
+        new THREE.MeshBasicMaterial({color:0xff7538}),reflectors.length);
+      reflectors.forEach((p,i)=>reflect.setMatrixAt(i,new THREE.Matrix4().makeTranslation(p.x,p.y+.13,p.z)));
+      guardrailGroup.add(reflect);
+    }
     const beamItems = [];
     for (const run of result.runs) {
       for (let i = 1; i < run.points.length; i++) {
         const a = run.points[i - 1], b = run.points[i];
-        const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
+        const dx = b.x - a.x, dz = b.z - a.z, dy = b.y - a.y, length = Math.hypot(dx, dy, dz);
         if (length > 0.05) beamItems.push({
           x: (a.x + b.x) * 0.5,
           y: (a.y + b.y) * 0.5,
           z: (a.z + b.z) * 0.5,
           length,
-          yaw: Math.atan2(-dz, dx)
+          yaw: Math.atan2(-dz, dx), pitch: Math.asin(dy / length)
         });
       }
     }
@@ -320,7 +339,7 @@ try {
       const dummy = new THREE.Object3D();
       for (let i = 0; i < postItems.length; i++) {
         const p = postItems[i];
-        const groundY = terrainHeight(p.x, p.z);
+        const groundY = surfaceHeight(p.x, p.z);
         const postHeight = Math.max(0.35, p.y - groundY + 0.12);
         dummy.position.set(p.x, groundY + postHeight * 0.5, p.z);
         dummy.rotation.set(0, 0, 0);
@@ -335,13 +354,13 @@ try {
     }
     if (beamItems.length) {
       const geometry = new THREE.BoxGeometry(1, 0.18, 0.24);
-      const material = new THREE.MeshStandardMaterial({ color: 0x8c9691, metalness: 0.72, roughness: 0.38 });
+      const material = new THREE.MeshStandardMaterial({ color: 0xaeb4ac, metalness: 0.30, roughness: 0.38 });
       const mesh = new THREE.InstancedMesh(geometry, material, beamItems.length);
       const dummy = new THREE.Object3D();
       for (let i = 0; i < beamItems.length; i++) {
         const beam = beamItems[i];
         dummy.position.set(beam.x, beam.y, beam.z);
-        dummy.rotation.set(0, beam.yaw, 0);
+        dummy.rotation.set(0, beam.yaw, beam.pitch, 'YXZ');
         dummy.scale.set(beam.length, 1, 1);
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
@@ -388,6 +407,28 @@ try {
   const $ = id => document.getElementById(id);
   const widthInput = $('roadWidth'), shoulderInput = $('shoulderWidth'), segmentsInput = $('segments');
 
+  // Ribbon UVs repeat every eight metres.
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=512;
+  const ctx=canvas.getContext('2d');
+  const pixels=ctx.createImageData(512,512);
+  let seed=356;
+  for(let i=0;i<512*512;i++){
+    seed=Math.imul(seed,1664525)+1013904223|0;
+    const x=i%512;
+    const v=67+seed/1e8+6*Math.cos(x*Math.PI/32)+14*Math.pow(Math.abs(x/256-1),12);
+    pixels.data.set([v,v+2,v+3,255],i*4);
+  }
+  ctx.putImageData(pixels,0,0);
+  ctx.fillStyle='#ded9bf';
+  for(const x of [13,492])ctx.fillRect(x,0,7,512);
+  ctx.fillStyle='#e7daba';
+  ctx.fillRect(252,0,8,183);
+  const asphalt=new THREE.CanvasTexture(canvas);
+  asphalt.colorSpace=THREE.SRGBColorSpace;
+  asphalt.wrapT=THREE.RepeatWrapping;
+  asphalt.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+
   function rebuildRoad() {
     const roadWidth = Number(widthInput.value);
     const shoulderWidth = Math.max(roadWidth, Number(shoulderInput.value));
@@ -395,9 +436,9 @@ try {
     const ribbons = buildRoadRibbon({
       curve: route, sampleHeight: terrainHeight,
       segments: Number(segmentsInput.value), roadWidth, shoulderWidth,
-      roadClearance: 0.24, shoulderClearance: 0.12,
+      roadClearance: 0.15, shoulderClearance: 0.12, maxBankRadians:0.08,
       bankAt: (u) => {
-        const eps = 0.002;
+        const eps = Math.min(.1,10/route.getLength());
         const before = route.getTangentAt(Math.max(0, u - eps)).normalize();
         const after = route.getTangentAt(Math.min(1, u + eps)).normalize();
         const angle = Math.atan2(before.x * after.z - before.z * after.x,
@@ -405,7 +446,7 @@ try {
         const distance = route.getPointAt(Math.min(1, u + eps))
           .distanceTo(route.getPointAt(Math.max(0, u - eps)));
         const curvature = distance > 1e-5 ? angle / distance : 0;
-        return -Math.atan(curvature * 14);
+        return Math.atan(curvature * 3);
       }
     });
     for (const child of roadGroup.children) {
@@ -415,40 +456,40 @@ try {
     }
     roadGroup.clear();
     currentRibbons = ribbons;
-    shoulderMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.shoulder),
-      new THREE.MeshStandardMaterial({color:0x898675,roughness:1,side:THREE.DoubleSide,wireframe}));
-    roadMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.road),
-      new THREE.MeshStandardMaterial({color:0x353b3b,roughness:.96,metalness:.02,side:THREE.DoubleSide,wireframe}));
-    shoulderMesh.receiveShadow = roadMesh.receiveShadow = true;
-    roadMesh.castShadow = true;
-    roadGroup.add(shoulderMesh,roadMesh);
+    if(demData) buildGradedTerrain();
+    rebuildForest();
     rebuildGuardrails();
-    for (const edge of [ribbons.road.leftEdge,ribbons.road.rightEdge]) {
-      roadGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(edge),
-        new THREE.LineBasicMaterial({color:0xc6bda1,transparent:true,opacity:.72})));
-    }
+    shoulderMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.shoulder),
+      new THREE.MeshStandardMaterial({color:0x827565,roughness:1,side:THREE.DoubleSide,wireframe}));
+    roadMesh = new THREE.Mesh(toThreeGeometry(THREE, ribbons.road),
+      new THREE.MeshStandardMaterial({color:0xffffff,map:asphalt,roughness:.96,metalness:.02,side:THREE.DoubleSide,wireframe}));
+    shoulderMesh.receiveShadow = roadMesh.receiveShadow = true;
+    roadMesh.castShadow = false;
+    roadGroup.add(shoulderMesh,roadMesh);
     $('roadWidthValue').textContent = roadWidth.toFixed(1)+' м';
     $('shoulderWidthValue').textContent = shoulderWidth.toFixed(1)+' м';
     $('segmentsValue').textContent = String(Number(segmentsInput.value));
     const d = ribbons.diagnostics;
+    d.roadSampledGap=minimumGap(ribbons.road,surfaceHeight);
+    d.shoulderSampledGap=minimumGap(ribbons.shoulder,surfaceHeight);
     $('stats').innerHTML =
       'Длина: <b>'+d.routeLength.toFixed(0)+' м</b><br>'+
       'Сечений: <b>'+d.stationCount+'</b><br>'+
       'Пересечений центра: <b>'+d.selfIntersectionCount+'</b><br>'+
       'Пересечений краёв/складок: <b>'+d.offsetIntersectionCount+'</b><br>'+
+      'Перепад: <b>'+(ribbons.stations.at(-1).y-ribbons.stations[0].y).toFixed(1)+' м</b><br>'+
+      'Макс. вираж: <b>'+THREE.MathUtils.radToDeg(d.maxAbsBankRadians).toFixed(1)+'°</b><br>'+
       'Макс. уклон: <b>'+d.maxAbsGradePercent.toFixed(1)+'%</b><br>'+
       'Радиус min (оценка): <b>'+d.minEstimatedRadius.toFixed(1)+' м</b><br>'+
-      'Зазор асфальт/terrain: <b>'+d.roadMinTerrainClearance.toFixed(2)+' м</b><br>'+
-      'Зазор обочина/terrain: <b>'+d.shoulderMinTerrainClearance.toFixed(2)+' м</b><br>'+
+      'Зазор асфальт/terrain: <b>'+d.roadSampledGap.toFixed(2)+' м</b><br>'+
+      'Зазор обочина/terrain: <b>'+d.shoulderSampledGap.toFixed(2)+' м</b><br>'+
       'Ширина: <b>'+d.minRoadWidth.toFixed(1)+'–'+d.maxRoadWidth.toFixed(1)+' м</b><br>'+
       'Вершин дорожного слоя: <b>'+d.roadVertexCount.toLocaleString('ru-RU')+'</b>';
   }
   rebuildRoad();
-  rebuildForest();
-  rebuildGuardrails();
-  widthInput.addEventListener('input',()=>{rebuildRoad();rebuildForest();});
-  shoulderInput.addEventListener('input',()=>{rebuildRoad();rebuildForest();});
-  segmentsInput.addEventListener('input',()=>{rebuildRoad();rebuildForest();});
+  widthInput.addEventListener('input',rebuildRoad);
+  shoulderInput.addEventListener('input',rebuildRoad);
+  segmentsInput.addEventListener('input',rebuildRoad);
   $('guardrailToggle').addEventListener('click',e=>{
     guardrailGroup.visible=!guardrailGroup.visible;
     e.currentTarget.textContent='Отбойники: '+(guardrailGroup.visible?'вкл.':'выкл.');
@@ -522,17 +563,16 @@ try {
     if (!alignedRoutePoints) return;
     const routeLength=alignedRoutePoints.reduce((sum,p,i,a)=>i?sum+Math.hypot(p.x-a[i-1].x,p.z-a[i-1].z):0,0);
     const from=Number($('segmentFrom').value),to=Number($('segmentTo').value);
-    const segment=buildGameplaySegment(alignedRoutePoints,{from,to,spacing:4});
+    const segment=buildGameplaySegment(alignedRoutePoints,{from,to,spacing:4,smooth:true});
+    document.querySelector('.hud h1').textContent='Горный сегмент · '+from+'–'+to+' м';
+    document.querySelector('.hud p').textContent='Игровая ось · '+(demData?'профиль DEM':'синтетический рельеф');
     const points=segment.points.map(p=>new THREE.Vector3(p.x,p.y??0,p.z));
     route=new THREE.CatmullRomCurve3(points,false,'centripetal',0.35);
     rebuildRoad();
-    if(demData) buildGradedTerrain();
-    rebuildForest();
-    rebuildGuardrails();
     rebuildMarkers();
     focusRoute(points);
     $('segmentStatus').textContent=
-      segment.diagnostics.segmentLength.toFixed(0)+' м · '+
+      currentRibbons.diagnostics.routeLength.toFixed(1)+' м · '+
       segment.analysis.diagnostics.cornerCount+' поворотных секций · '+
       segment.analysis.diagnostics.directionChanges+' смен направления · '+
       segment.points.length+' станций. Исходный маршрут не изменён.';
@@ -540,11 +580,11 @@ try {
   }
   function showWholeRoute() {
     if (!alignedRoutePoints) return;
+    document.querySelector('.hud h1').textContent='Весь маршрут';
+    document.querySelector('.hud p').textContent='Исходная ось без сглаживания';
     const points=alignedRoutePoints.map(p=>new THREE.Vector3(p.x,p.y??0,p.z));
     route=new THREE.CatmullRomCurve3(points,false,'centripetal',0.35);
     rebuildRoad();
-    if(demData) buildGradedTerrain();
-    rebuildGuardrails();
     rebuildMarkers();
     focusRoute(points);
     $('segmentStatus').textContent='Показан весь маршрут · '+points.length+' станций. Исходная геометрия без игровых правок.';
@@ -649,9 +689,40 @@ try {
     renderer.setSize(innerWidth, innerHeight);
   });
 
+  function driverView(active) {
+    document.body.classList.toggle('driving',active);
+    markerGroup.visible=grid.visible=!active;
+    controls.enabled=!active;
+    sun.castShadow=active;
+    renderer.shadowMap.needsUpdate=true;
+    $('mode').textContent=active?'Обзор':'Вид водителя';
+    camera.fov=active?68:48;
+    camera.updateProjectionMatrix();
+    scene.fog=new THREE.Fog(0xc3d1cf,active?12:900,active?165:2600);
+    if(!active) {
+      focusRoute(currentRibbons.stations.map(s=>new THREE.Vector3(s.x,s.y,s.z)));
+      return;
+    }
+    const stations=currentRibbons.stations;
+    const i=Math.min(stations.length-2,Math.round(Number($('driver').value)*(stations.length-1)/1000));
+    const eye=stations[i];
+    let j=i+1;
+    while(j<stations.length-1 && stations[j].distance-eye.distance<10)j++;
+    const aim=stations[j];
+    sun.target.position.set(aim.x,aim.y,aim.z);
+    sun.position.copy(sun.target.position).add(new THREE.Vector3(-85,64,36));
+    Object.assign(sun.shadow.camera,{left:-52,right:52,top:52,bottom:-52,far:230});
+    sun.shadow.camera.updateProjectionMatrix();
+    camera.position.set(eye.x,eye.y+1.40,eye.z);
+    camera.lookAt(aim.x,aim.y+1.15,aim.z);
+    $('chainage').textContent=Math.round(eye.distance)+' м';
+  }
+  $('driver').oninput=()=>driverView(true);
+  $('mode').onclick=()=>driverView(controls.enabled);
+
   function animate() {
     requestAnimationFrame(animate);
-    controls.update();
+    if(controls.enabled)controls.update();
     renderer.render(scene, camera);
   }
   animate();

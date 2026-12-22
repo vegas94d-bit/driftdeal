@@ -35,7 +35,7 @@ test("viewer can extract and display an isolated chainage-bounded gameplay segme
   assert.ok(html.includes("./segment-package.mjs"),"viewer must use the tested segment package");
   for(const id of ["segmentFrom","segmentTo","applySegment","showFullRoute","segmentStatus"])
     assert.ok(html.includes('id="'+id+'"'),"missing gameplay segment control "+id);
-  assert.ok(html.includes("buildGameplaySegment(alignedRoutePoints,{from,to,spacing:4})"),
+  assert.ok(html.includes("buildGameplaySegment(alignedRoutePoints,{from,to,spacing:4,smooth:true})"),
     "segment view must use chainage extraction and fixed resampling");
   assert.ok(html.includes("showGameplaySegment();"),"imported routes must open the selected playable segment");
   assert.ok(html.includes("Исходный маршрут не изменён"),"viewer must expose source-preservation status");
@@ -80,7 +80,16 @@ test("viewer renders gameplay-aware guardrails with instanced posts and beams",(
 
 
 test("guardrail posts adapt to local terrain height instead of floating above exposed drops",()=>{
-  assert.ok(html.includes("const groundY = terrainHeight(p.x, p.z)"),"post base must sample the local terrain");
+  assert.ok(html.includes("const groundY = surfaceHeight(p.x, p.z)"),"post base must sample the local terrain");
   assert.ok(html.includes("const postHeight = Math.max(0.35, p.y - groundY + 0.12)"),"post height must bridge from terrain to rail level");
   assert.ok(html.includes("dummy.scale.set(1, postHeight / 0.9, 1)"),"post instance scale must use computed terrain clearance");
+});
+
+test("viewer grades before placement and aligns beams in three dimensions",()=>{
+  assert.match(html,/if\(demData\) buildGradedTerrain\(\);\s+rebuildForest\(\);\s+rebuildGuardrails\(\);/);
+  assert.equal(html.match(/sampleHeight: surfaceHeight/g)?.length,2);
+  assert.ok(html.includes('minimumGap(ribbons.road,surfaceHeight)'));
+  assert.ok(html.includes("Math.hypot(dx, dy, dz)"));
+  assert.ok(html.includes("beam.yaw, beam.pitch, 'YXZ'"));
+  assert.ok(html.includes('id="driver"'));
 });
