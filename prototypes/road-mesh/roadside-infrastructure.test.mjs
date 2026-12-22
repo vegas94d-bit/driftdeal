@@ -68,3 +68,11 @@ test("sampled runs preserve explicit boundaries for rendering beams without brid
   for(const run of result.runs)
     assert.ok(run.points.slice(1).every((p,i)=>p.runId===run.points[i].runId));
 });
+
+test("radius uses the entire tangent span and beam height follows the bank",()=>{
+  assert.equal(buildRoadsideInfrastructure({stations:arcStations(101,220),sampleHeight:()=>0}).rails.length,0);
+  const stations=arcStations().map(p=>({...p,bank:Math.atan(.08)}));
+  const {rails}=buildRoadsideInfrastructure({stations,sampleHeight:()=>0});
+  assert.ok(rails.length>0);
+  assert.ok(rails.every(p=>Math.abs(p.y-(12+.72+7.15*.08))<1e-6));
+});

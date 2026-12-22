@@ -14,13 +14,25 @@ export function gradeTerrainCorridor({samples,stations,foundationHalfWidth=null,
   if(!Number.isFinite(halfWidth)||halfWidth<0)throw new RangeError("foundationHalfWidth must be non-negative");
   const flat=halfWidth+flatMargin;
   let maxCut=0,maxFill=0,changed=0,conflictCount=0,constrained=0;
+  // Insert in chainage order so adjacent minima are merged exactly as before.
+  const cells=new Map(), size=Math.max(1,maxDistance);
+  stations.forEach((s,i)=>{
+    const x=Math.floor(s.x/size),z=Math.floor(s.z/size);
+    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+      const key=(x+dx)+','+(z+dz);
+      if(!cells.has(key))cells.set(key,[]);
+      cells.get(key).push(i);
+    }
+  });
   const graded=samples.map(sample=>{
-    const stationDistances=stations.map(s=>Math.hypot(sample.x-s.x,sample.z-s.z));
+    const key=Math.floor(sample.x/size)+','+Math.floor(sample.z/size);
+    const squared=s=>s?(sample.x-s.x)**2+(sample.z-s.z)**2:Infinity;
     const minima=[];
-    for(let i=0;i<stations.length;i++){
-      const d=stationDistances[i];
-      if(d>maxDistance)continue;
-      if(d<=(stationDistances[i-1]??Infinity)+1e-8&&d<=(stationDistances[i+1]??Infinity)+1e-8){
+    for(const i of cells.get(key)??[]){
+      const d=squared(stations[i]);
+      if(d>maxDistance*maxDistance)continue;
+      const limit=Math.max(0,Math.sqrt(d)-1e-8)**2;
+      if(limit<=squared(stations[i-1])&&limit<=squared(stations[i+1])){
         const segmentCandidates=[];
         for(const j of [i-1,i]){
           if(j<0||j>=stations.length-1)continue;

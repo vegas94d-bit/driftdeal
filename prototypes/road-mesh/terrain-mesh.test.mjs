@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildGradedTerrainMesh, toThreeTerrainGeometry } from "./terrain-mesh.mjs";
+import { terrainSampler, minimumGap, buildGradedTerrainMesh, toThreeTerrainGeometry } from "./terrain-mesh.mjs";
 
 const stations = [
   { x: 0, z: 0, y: 10, roadW: 6.5, shoulderW: 8 },
@@ -85,4 +85,16 @@ test("creates a Three.js geometry with normals and bounds", () => {
   const geometry = toThreeTerrainGeometry({ BufferGeometry, BufferAttribute }, grid());
   assert.ok(geometry instanceof BufferGeometry);
   assert.deepEqual(calls.map(c => c[0]), ["attribute", "index", "normals", "box", "sphere"]);
+});
+
+test("clearance uses the actual terrain triangles and samples between edges",()=>{
+  const height=terrainSampler(buildGradedTerrainMesh({
+    originX:-1,originZ:-1,columns:2,rows:2,spacingX:2,spacingZ:2,
+    elevations:[0,4,4,0],stations:[{x:100,z:0,y:0},{x:101,z:0,y:0}],foundationHalfWidth:4
+  }));
+  assert.equal(height(0,0),4);
+  assert.equal(height(.5,.5),2);
+  assert.equal(height(1,1),0);
+  assert.throws(()=>height(2,0),/outside/);
+  assert.equal(minimumGap({leftEdge:[{x:-1,z:-1,y:3}],rightEdge:[{x:1,z:1,y:3}]},height),-1);
 });

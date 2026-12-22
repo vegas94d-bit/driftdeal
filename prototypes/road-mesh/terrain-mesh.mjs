@@ -116,3 +116,30 @@ export function toThreeTerrainGeometry(THREE, mesh) {
   geometry.computeBoundingSphere();
   return geometry;
 }
+
+// Match the b-c diagonal used by the index buffer, including the last row/column.
+export function terrainSampler({positions, columns, rows, bounds, diagnostics}) {
+  return (x,z) => {
+    const gx=(x-bounds.minX)/diagnostics.gridSpacingX;
+    const gz=(z-bounds.minZ)/diagnostics.gridSpacingZ;
+    if (gx < -1e-7 || gz < -1e-7 || gx > columns-1+1e-7 || gz > rows-1+1e-7)
+      throw new RangeError("outside graded terrain");
+    const i=Math.max(0,Math.min(columns-2,Math.floor(gx)));
+    const j=Math.max(0,Math.min(rows-2,Math.floor(gz)));
+    const u=gx-i,v=gz-j,k=3*(j*columns+i)+1;
+    const a=positions[k],b=positions[k+3],c=positions[k+3*columns],d=positions[k+3*columns+3];
+    return u+v<=1 ? a+(b-a)*u+(c-a)*v : d+(c-d)*(1-u)+(b-d)*(1-v);
+  };
+}
+
+export function minimumGap(strip, height) {
+  let gap=Infinity;
+  for (let i=0;i<strip.leftEdge.length;i++) {
+    const a=strip.leftEdge[i], b=strip.rightEdge[i];
+    for(let j=0;j<=16;j++){
+      const t=j/16;
+      gap=Math.min(gap,a.y+(b.y-a.y)*t-height(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t));
+    }
+  }
+  return gap;
+}

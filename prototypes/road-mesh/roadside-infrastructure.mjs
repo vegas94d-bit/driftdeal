@@ -19,7 +19,7 @@ export function buildRoadsideInfrastructure({
   const candidates=[];let outerBendSamples=0,exposedSamples=0;
   for(let i=1;i<stations.length-1;i++){
     const a=stations[i-1],s=stations[i],b=stations[i+1];
-    const ds=(distance(a,s)+distance(s,b))*0.5;if(ds<1e-6)continue;
+    const ds=distance(a,s)+distance(s,b);if(ds<1e-6)continue;
     const turn=cross({x:a.tx,z:a.tz},{x:b.tx,z:b.tz});
     const angle=Math.atan2(turn,a.tx*b.tx+a.tz*b.tz),curvature=angle/ds;
     const radius=Math.abs(curvature)>1e-7?1/Math.abs(curvature):Infinity;
@@ -31,7 +31,8 @@ export function buildRoadsideInfrastructure({
       if(!Number.isFinite(edgeHeight)||!Number.isFinite(outsideHeight))throw new Error("terrain sampler returned non-finite infrastructure height");
       const drop=edgeHeight-outsideHeight,outerBend=side===outerSide&&radius<=bendRadius,exposed=drop>=terrainDrop;
       if(outerBend)outerBendSamples++;if(exposed)exposedSamples++;
-      if(outerBend||exposed)candidates.push({x,y:s.y+beamHeight,z,postY:s.y+0.45,side,distance:s.distance,radius:Number.isFinite(radius)?radius:null,drop,reason:outerBend&&exposed?"outer-bend+drop":outerBend?"outer-bend":"terrain-drop"});
+      const base=s.y+Math.tan(s.bank??0)*lateral;
+      if(outerBend||exposed)candidates.push({x,y:base+beamHeight,z,postY:base+0.45,side,distance:s.distance,radius:Number.isFinite(radius)?radius:null,drop,reason:outerBend&&exposed?"outer-bend+drop":outerBend?"outer-bend":"terrain-drop"});
     }
   }
 

@@ -73,3 +73,19 @@ test("supports a route without elevation while keeping output finite", () => {
   assert.ok(result.points.every(p => p.y === null));
   assert.ok(result.points.every(p => Number.isFinite(p.x) && Number.isFinite(p.z)));
 });
+
+test("distance smoothing suppresses spikes without moving anchors or source chainage",()=>{
+  const points=Array.from({length:41},(_,i)=>({x:i*4,y:i===20?8:0,z:i===20?5:0}));
+  const snapshot=structuredClone(points);
+  const options={from:8,to:152,spacing:4};
+  const raw=buildGameplaySegment(points,options).points;
+  const game=buildGameplaySegment(points,{...options,smooth:true}).points;
+  assert.deepEqual(points,snapshot);
+  assert.deepEqual(game.map(p=>p.sourceDistance),raw.map(p=>p.sourceDistance));
+  for(const key of ['x','y','z']){
+    assert.equal(game[0][key],raw[0][key]);
+    assert.equal(game.at(-1)[key],raw.at(-1)[key]);
+  }
+  assert.ok(Math.max(...game.map(p=>p.y))<3);
+  assert.ok(Math.max(...game.map(p=>p.z))<2);
+});

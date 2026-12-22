@@ -112,6 +112,7 @@ export function buildGameplaySegment(points, {
   from,
   to,
   spacing = 5,
+  smooth = false,
   edits = [],
   analysisOptions = {}
 } = {}) {
@@ -121,11 +122,11 @@ export function buildGameplaySegment(points, {
   // very short segments rather than returning an unusable two-point package.
   const effectiveSpacing = Math.min(spacing, (to - from) / 2);
   const extracted = extractRouteSegment(points, { from, to, spacing: effectiveSpacing });
-  const edited = applyGameplayEdits(extracted.points, edits);
-  const output = edited.points.map(point => ({
+  const edited = applyGameplayEdits(smooth ? smoothProfile(extracted.points) : extracted.points, edits);
+  const output = edited.points.map((point, outputIndex) => ({
     ...point,
     segmentDistance: point.sourceDistance,
-    sourceDistance: point.sourceDistance + from
+    sourceDistance: extracted.points[outputIndex].sourceDistance
   }));
   return {
     points: output,
@@ -139,4 +140,26 @@ export function buildGameplaySegment(points, {
       sourcePreserved: edited.diagnostics.sourcePreserved
     }
   };
+}
+
+// Shrink the symmetric window near endpoints to keep both anchors fixed.
+function smoothProfile(points) {
+  const d = distancesFor(points);
+  return points.map((p, i) => {
+    function average(key, radius) {
+      const span = Math.min(radius, d[i], d.at(-1) - d[i]);
+      if (!span || p[key] == null) return p[key];
+      let total = 0, weight = 0;
+      function accumulate(j) {
+        if (points[j][key] == null) return;
+        const w = 1 + Math.cos(Math.PI * (d[j] - d[i]) / span);
+        total += points[j][key] * w;
+        weight += w;
+      }
+      for (let j = i; j >= 0 && d[i] - d[j] <= span; j--) accumulate(j);
+      for (let j = i+1; j < points.length && d[j] - d[i] <= span; j++) accumulate(j);
+      return total / weight;
+    }
+    return {...p, x:average('x',28), z:average('z',28), y:average('y',48)};
+  });
 }
