@@ -1,6 +1,7 @@
 # Big Akhun — playable segment candidate 01
 
-Status: **selected for isolated gameplay blockout; not yet playtested**  
+Status: **drivable prototype tested with automated inputs, pending owner playtest**
+
 Date: 2026-12-19
 
 ## Source and provenance
@@ -67,6 +68,10 @@ Used the 454-point GPX above and [Skadi N43E039](https://elevation-tiles-prod.s3
 At 1,401 stations the minimum radius was 22.7 m with zero crossings. Rise was 52.4 m and maximum bank 4.6°. The DEM sampling interval after interpolation was about 1.72 × 2.38 m. Interpolation adds no survey detail. A temporary rectangular grid supports grading. Only cells entirely within 50 m of a road station render. Tree placement reserves extra room for crowns. The standalone preview rendered 45,702 ground triangles and 1,110 trees.
 
 Sampled minimum vertical gaps to the graded surface were 0.18 m for asphalt and 0.15 m for shoulders. These samples do not prove continuous clearance. The exported sampled gaps are separate from source DEM diagnostics. Chrome inspection covered the start, bends in both directions, guardrails, shadows and the overview. The corridor boundary remains visible from above.
+
+## Driving prototype
+
+The [local driving test](../prototypes/road-mesh/DRIVING.md) covers a keyboard-controlled run to the finish, a separate handbrake slide and camera mode checks in Chrome. The original passive preview remains separate.
 
 ## Not yet verified
 
