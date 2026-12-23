@@ -1,8 +1,45 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makeRun} from './drive.mjs';
+import {makeRun,chaseView,poseWheel} from './drive.mjs';
+import {spec} from './sedan.mjs';
 import {makeSurface} from './contact.mjs';
 import {buildRoadRibbon} from './road-ribbon.mjs';
+
+test('chase view shows the car at rest and gives more room in drift',()=>{
+  const start=chaseView(0,0,16/9);
+  const l=chaseView(20,-.61,16/9),r=chaseView(20,.61,16/9);
+  assert.equal(l.yaw,-r.yaw);
+  assert.ok(l.distance>start.distance && l.fov>start.fov);
+  assert.ok(chaseView(20,.61,1).distance>r.distance);
+  for(const speed of [0,8,16,32,55]){
+    for(const slip of [0,.45,1.4]){
+      for(const aspect of [16/9,4/3,9/16]){
+        const {height,distance,yaw,fov,aimHeight,lookAhead}=chaseView(speed,slip,aspect);
+        const pitch=Math.atan2(height-aimHeight,distance+lookAhead);
+        const tangent=Math.tan(fov*Math.PI/360);
+        for(const x of [-2.48,2.31])for(const z of [-.93,.93]){
+          const d=distance+x*Math.cos(yaw)+z*Math.sin(yaw);
+          const depth=d*Math.cos(pitch)+height*Math.sin(pitch);
+          assert.ok(Math.abs(height*Math.cos(pitch)-d*Math.sin(pitch))<depth*tangent);
+          assert.ok(Math.abs(z*Math.cos(yaw)-x*Math.sin(yaw))<depth*tangent*aspect);
+        }
+      }
+    }
+  }
+});
+
+test('C33 steering, signed travel, locked rear and road offsets are independent',()=>{
+  const car={steer:.42,spin:[3,-2,0,1]};
+  for(let i=0;i<4;i++){
+    const rim={rotation:{}},radius=.336;
+    const hub={userData:{rim,radius},position:{},rotation:{set(x,y,z){Object.assign(this,{x,y,z});}}};
+    poseWheel(hub,i,car,-.012);
+    assert.equal(hub.rotation.y,i<2?-.42:0);
+    assert.equal(hub.rotation.z,0);
+    assert.ok(Math.abs(rim.rotation.z*radius-car.spin[i]*spec.radius)<1e-10);
+    assert.equal(hub.position.y,radius-.012);
+  }
+});
 
 function fixture(){
   const curve={

@@ -133,6 +133,80 @@ export function dressSedan(root){
   }),0,.038,0);
   shadow.rotation.x=-Math.PI/2;
   for(const node of [root,...hubs])batchParts(node);
+  installC33(root,hubs,shadow).catch(error=>console.warn('Using fallback sedan',error));
+}
+
+async function installC33(root,hubs,shadow){
+  const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+  const loader=new GLTFLoader();
+  const embedded=document.getElementById('c33-glb');
+  const {scene}=embedded
+    ? await loader.parseAsync(Uint8Array.from(atob(embedded.textContent),c=>c.charCodeAt(0)).buffer,'')
+    : await loader.loadAsync(new URL('./assets/cars/c33-midnight/v06/C33_Midnight_v06.glb',import.meta.url).href);
+  const body=scene.getObjectByName('Body');
+  const pivots=['FL','FR','RL','RR'].map(id=>{
+    const pivot=scene.getObjectByName('Wheel_'+id);
+    const rim=pivot?.getObjectByName('RimTyre_'+id);
+    if(!rim?.isMesh || !rim.material.map)throw Error('Missing C33 wheel or atlas: '+id);
+    return {pivot,rim};
+  });
+  if(!body?.isMesh || !body.material.map || !body.material.metalnessMap || !body.material.emissiveMap)
+    throw Error('Incomplete C33 body or PBR atlas');
+  body.material.envMap=hillsideReflections();
+  body.material.map.anisotropy=4;
+  body.receiveShadow=true;
+  // The GLB faces -X and is centered between axles. Physics uses +X and the mass center.
+  body.rotation.y=Math.PI;
+  body.position.x=(spec.front-spec.rear)/2;
+  // Swap only after decoding all five meshes. Keep the contact shadow and steering hubs.
+  for(const parent of [root,...hubs]){
+    for(const child of [...parent.children]){
+      if(!child.isMesh || child===shadow)continue;
+      child.removeFromParent();
+      child.geometry.dispose();
+      child.material.map?.dispose();
+      child.material.dispose();
+    }
+  }
+  root.add(body);
+  pivots.forEach(({pivot,rim},i)=>{
+    const hub=hubs[i];
+    hub.position.set(wheels[i].x,pivot.position.y,-pivot.position.z);
+    hub.userData.rim=rim;
+    hub.userData.radius=pivot.position.y;
+    pivot.position.set(0,0,0);
+    pivot.rotateOnWorldAxis(new T.Vector3(0,1,0),Math.PI);
+    rim.receiveShadow=true;
+    hub.add(pivot);
+  });
+}
+
+// A single local radiance map for the car only. Avoid six scene renders
+// per frame on the mountain and keep the self-contained demo offline.
+function hillsideReflections(){
+  const width=512,height=256,data=new Uint8Array(width*height*4);
+  for(let x=0;x<width;x++){
+    const a=2*Math.PI*x/width;
+    const ridge=133+13*Math.cos(a*4)+7*Math.sin(a*9)+5*Math.cos(a*51)+3*Math.sin(a*110);
+    for(let y=0;y<height;y++){
+      const t=(y-128)/128;
+      const haze=Math.max(0,1-Math.abs(t)*1.8);
+      const warm=Math.max(0,Math.cos(a-.72))**18*haze;
+      const glint=Math.max(0,Math.cos(a-.72))**140*Math.exp(-((y-162)**2)/16);
+      const intensity=y<109?.19+.08*haze:y<ridge?.09+.04*Math.cos(a*38):.56+.34*haze;
+      const k=(y*width+x)*4;
+      data[k]=Math.min(255,176*intensity+90*warm+160*glint);
+      data[k+1]=Math.min(255,208*intensity+46*warm+142*glint);
+      data[k+2]=Math.min(255,250*intensity+80*glint);
+      data[k+3]=255;
+    }
+  }
+  const map=new T.DataTexture(data,width,height);
+  map.mapping=T.EquirectangularReflectionMapping;
+  map.colorSpace=T.SRGBColorSpace;
+  map.magFilter=map.minFilter=T.LinearFilter;
+  map.needsUpdate=true;
+  return map;
 }
 
 // Only combine siblings. The controller must still rotate each hub independently.

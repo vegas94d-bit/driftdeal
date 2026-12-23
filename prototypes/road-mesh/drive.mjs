@@ -63,6 +63,17 @@ export function makeRun(stations, surface) {
   return {reset,tick,get state(){return {car,progress,finished,hits,resets};}};
 }
 
+// Follow a fraction of the velocity heading so the outside rear quarter
+// stays visible through a drift. Leave extra room on narrower screens.
+export function chaseView(speed,slip,aspect){
+  const pace=Math.min(1,speed/32);
+  const yaw=Math.max(-.55,Math.min(.55,slip*.74))*Math.min(1,speed/6);
+  const fov=48+pace*5;
+  const distance=5.72+.58*pace+.46*Math.abs(yaw)+
+    Math.max(0,1.55/Math.max(.45,aspect)-1)*2.65;
+  return {yaw,fov,distance,height:1.75+.42*pace,aimHeight:.46,lookAhead:2.4};
+}
+
 function sedan(T){
   const root=new T.Group();
   function box(x,y,z,l,h,w,color){
@@ -93,12 +104,26 @@ function sedan(T){
   return {root,tyres};
 }
 
+export function poseWheel(wheel,i,car,roadOffset){
+  const {rim,radius}=wheel.userData;
+  const steer=i<2?-car.steer:0;
+  if(rim){
+    wheel.rotation.set(0,steer,0);
+    // Local +Z points left after the model's half-turn. Preserve authored camber.
+    rim.rotation.z=car.spin[i]*spec.radius/radius;
+  }else{
+    const camber=-Math.sign(wheels[i].z)*(i<2?.064:.052);
+    wheel.rotation.set(camber,steer,-car.spin[i],'YXZ');
+  }
+  wheel.position.y=(radius??(spec.radius+.005))+roadOffset;
+}
+
 export function createDrive(T,scene,camera,light){
   const {root,tyres}=sedan(T);
   root.visible=false;
   scene.add(root);
   const keys=new Set(),hud=document.getElementById('telemetry'),status=document.getElementById('race');
-  let active=false,inside=false,run,surface,advance,last,fps=0,total;
+  let active=false,inside=false,run,surface,advance,last,fps=0,total,orbit=0;
   const down=code=>Number(keys.has(code));
   addEventListener('keydown',e=>{
     if(!active)return;
@@ -118,6 +143,7 @@ export function createDrive(T,scene,camera,light){
         normals:mesh.geometry.attributes.normal.array,indices:mesh.geometry.index.array}));
     surface=makeSurface(layers,runs);
     run=makeRun(stations,surface);
+    orbit=0;
     total=stations.at(-1).distance;
     active=true;
     last=performance.now();
@@ -150,16 +176,23 @@ export function createDrive(T,scene,camera,light){
     root.position.set(c.x,p.y,c.z);
     root.visible=!inside;
     tyres.forEach((wheel,i)=>{
-      wheel.rotation.set(0,i<2?-c.steer:0,-c.spin[i],'YXZ');
-      const {x,z}=wheels[i];
+      const {x,z}=wheel.position;
       const q=root.localToWorld(new T.Vector3(x,0,z));
       const contact=surface.sample(q.x,q.z);
-      wheel.position.y=spec.radius+(contact?contact.y-q.y:0);
+      poseWheel(wheel,i,c,contact?contact.y-q.y:0);
     });
-    camera.position.copy(root.position).addScaledVector(forward,inside?.32:-6.6)
-      .addScaledVector(up,inside?1.22:3.05);
+    const view=chaseView(speed,slip,camera.aspect);
+    orbit+=(view.yaw-orbit)*(1-Math.exp(-7*Math.max(0,dt)));
+    const heading=inside?forward:forward.clone().multiplyScalar(Math.cos(orbit)).addScaledVector(right,Math.sin(orbit));
+    const fov=inside?68:view.fov;
+    if(Math.abs(camera.fov-fov)>.01){
+      camera.fov=fov;
+      camera.updateProjectionMatrix();
+    }
+    camera.position.copy(root.position).addScaledVector(heading,inside?.32:-view.distance)
+      .addScaledVector(up,inside?1.22:view.height);
     if(inside)camera.position.addScaledVector(right,-.34);
-    const target=root.position.clone().addScaledVector(forward,inside?18:9).addScaledVector(up,.77);
+    const target=root.position.clone().addScaledVector(heading,inside?18:view.lookAhead).addScaledVector(up,inside?.77:view.aimHeight);
     camera.up.copy(up);
     camera.lookAt(target);
     if(light.target.position.distanceTo(target)>12){
