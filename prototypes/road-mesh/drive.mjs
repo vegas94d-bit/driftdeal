@@ -35,6 +35,8 @@ export function makeRun(stations, surface) {
     if(surface.collide(car))hits++;
     const p=surface.sample(car.x,car.z);
     if(!p||p.ny<.7)return reset();
+    // A single spawn point is a free-drive area without a route or finish.
+    if(stations.length===1)return;
     const along=(car.x-end.x)*end.tx+(car.z-end.z)*end.tz;
     const across=(car.x-end.x)*end.sx+(car.z-end.z)*end.sz;
     if(along>=0 && Math.abs(across)<end.roadW/2 && progress>end.distance-6){
@@ -141,7 +143,10 @@ export function createDrive(T,scene,camera,light){
     const layers=[[road,'road',1],[shoulder,'gravel',.66],[terrain,'ground',.44]]
       .map(([mesh,kind,mu])=>({kind,mu,positions:mesh.geometry.attributes.position.array,
         normals:mesh.geometry.attributes.normal.array,indices:mesh.geometry.index.array}));
-    surface=makeSurface(layers,runs);
+    start(stations,makeSurface(layers,runs));
+  }
+  function start(stations,ground){
+    surface=ground;
     run=makeRun(stations,surface);
     orbit=0;
     total=stations.at(-1).distance;
@@ -202,7 +207,8 @@ export function createDrive(T,scene,camera,light){
     }
     const deg=n=>(n*180/Math.PI).toFixed(1);
     const pct=n=>Math.round(100*n)+'%';
-    status.innerText=finished?'Финиш · R — повтор':(c.reverse?'R · ':'D · ')+Math.round(speed*3.6)+' км/ч   ·   '+Math.round(progress)+' / '+Math.round(total)+' м';
+    const distance=total?'   ·   '+Math.round(progress)+' / '+Math.round(total)+' м':'';
+    status.innerText=finished?'Финиш · R — повтор':(c.reverse?'R · ':'D · ')+Math.round(speed*3.6)+' км/ч'+distance;
     hud.innerText=[
       'Занос '+deg(slip)+'°    Рыскание '+deg(c.rate)+'°/с',
       'Газ '+pct(c.gas)+'    Тормоз '+pct(c.brake),
@@ -213,5 +219,5 @@ export function createDrive(T,scene,camera,light){
     hud.dataset.pose=JSON.stringify({x:c.x,z:c.z,yaw:c.yaw,rate:c.rate,steer:c.steer,
       reverse:c.reverse,speed,slip,progress,finished,hits,resets,fps,kind:p.kind,y:p.y});
   }
-  return {enter,exit,frame,get active(){return active;}};
+  return {enter,enterFree:(point,ground)=>start([{...point,distance:0}],ground),exit,frame,get active(){return active;}};
 }
