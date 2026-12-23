@@ -1,6 +1,6 @@
 // SI units. Heading 0 = +X, positive yaw turns right toward +Z.
 export const DT=1/120;
-export const spec={mass:1390,inertia:2380,front:1.26,rear:1.41,track:1.51,
+export const spec={mass:1390,inertia:2850,front:1.26,rear:1.41,track:1.51,
   height:.51,radius:.315,drive:6100,reverseForce:3700,brakes:13100};
 const {mass,inertia,front,rear,track,height,radius}=spec;
 const base=front+rear,g=9.81;
@@ -25,7 +25,7 @@ export function step(c,input,sample){
   const steer=clamp(input.steer||0,-1,1);
   // Keep the rack's full range available for catching rear slip at speed.
   const slip=telemetry(c).slip;
-  const catchAmount=clamp(steer*slip/.24,0,1);
+  const catchAmount=clamp(steer*slip/.32,0,1);
   const limit=.57/(1+.075*speed*(1-catchAmount));
   c.steer=follow(c.steer,steer*limit,!steer?2.6:steer*c.steer<0?3:1.55+catchAmount);
   if(Boolean(input.reverse)!==c.reverse && speed<.35){
@@ -34,7 +34,8 @@ export function step(c,input,sample){
   }
   c.brake=follow(c.brake,clamp(input.brake||0,0,1),6);
   c.gas=follow(c.gas,c.brake>.03?0:clamp(input.gas||0,0,1),4);
-  c.lock=follow(c.lock,input.hand?1:0,input.hand?12:2.5);
+  // Full pull in 125 ms. Restore rear grip and drive together over ~360 ms.
+  c.lock=follow(c.lock,input.hand?1:0,input.hand?8:2.8);
   const center=sample(c.x,c.z);
   if(!center)return false;
   const normalG=g*center.ny;
@@ -52,12 +53,12 @@ export function step(c,input,sample){
     const vx=c.vx-c.rate*rz,vz=c.vz+c.rate*rx;
     const longitudinal=a*vx+b*vz,lateral=a*vz-b*vx;
     const load=mass*normalG*(leading?frontShare:1-frontShare)*(.5-Math.sign(z)*transfer);
-    const limit=load*contact.mu*(leading?1.06:1-.49*c.lock);
+    const limit=load*contact.mu*(leading?1.06:1-.45*c.lock);
     const thrust=c.reverse
       ? -spec.reverseForce*clamp((6+longitudinal)/2,-1,1)
       : spec.drive*Math.min(1,21/Math.max(1,speed));
     const drive=leading?0:thrust*.5*c.gas*(1-c.lock);
-    const brake=spec.brakes*c.brake*(leading?.33:.17)+(leading?0:4600*c.lock);
+    const brake=spec.brakes*c.brake*(leading?.33:.17)+(leading?0:4200*c.lock);
     const rolling=contact.kind==='ground'?320:contact.kind==='gravel'?95:36;
     const push=drive-(brake+rolling)*Math.tanh(longitudinal/.38);
     // Slip velocity regularisation prevents the tyre law becoming singular at rest.
