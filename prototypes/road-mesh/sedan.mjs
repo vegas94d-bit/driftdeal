@@ -1,7 +1,7 @@
 // SI units. Heading 0 = +X, positive yaw turns right toward +Z.
 export const DT=1/120;
 export const spec={mass:1390,inertia:2850,front:1.26,rear:1.41,track:1.51,
-  height:.51,radius:.315,drive:6100,reverseForce:3700,brakes:13100};
+  height:.51,radius:.315,wheelInertia:1.6,drive:6250,reverseForce:3700,brakes:13100};
 const {mass,inertia,front,rear,track,height,radius}=spec;
 const base=front+rear,g=9.81;
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
@@ -10,7 +10,30 @@ export const wheels=[front,-rear].flatMap(x=>[-track/2,track/2].map(z=>({x,z})))
 
 export function spawn({x,z,tx=1,tz=0}) {
   return {x,z,yaw:Math.atan2(tz,tx),vx:0,vz:0,rate:0,steer:0,gas:0,brake:0,
-    reverse:false,lock:0,ax:0,az:0,spin:[0,0,0,0],loads:[],usage:[],contacts:[]};
+    reverse:false,lock:0,ax:0,az:0,spin:[0,0,0,0],rearOmega:[],rearSlip:[0,0],
+    loads:[],usage:[],contacts:[]};
+}
+
+// Solve I*dω/dt = (drive - brake - Fx)*radius in tread speed units.
+// Implicit tyre stiffness keeps the contact stable even near a stop.
+function rearForce(c,j,v,capacity,brake,rolling,bias){
+  const tread=(c.rearOmega[j]??v/radius)*radius;
+  const gain=DT*radius*radius/spec.wheelInertia;
+  // Taper at high tread speed so an unloaded wheel cannot spin up indefinitely.
+  const drive=c.reverse
+    ? -spec.reverseForce*clamp((6+tread)/2,-1,1)
+    : spec.drive*Math.min(1,21/Math.max(1,tread))*clamp((72-tread)/8,0,1);
+  const free=tread+gain*(drive*.5+bias)*c.gas*(1-c.lock);
+  const ref=Math.max(2,Math.abs(v));
+  const k=capacity*10/ref;
+  // Brake torque can hold a stopped wheel, but cannot turn it backwards.
+  const hold=free/gain-clamp(-k*v,-capacity,capacity);
+  const available=free-gain*clamp(hold,-brake-rolling,brake+rolling);
+  const force=clamp(k*(available-v)/(1+k*gain),-capacity,capacity);
+  const next=available-gain*force;
+  c.rearOmega[j]=next/radius;
+  c.rearSlip[j]=(next-v)/ref;
+  return force;
 }
 
 export function telemetry(c) {
@@ -26,8 +49,10 @@ export function step(c,input,sample){
   // Keep the rack's full range available for catching rear slip at speed.
   const slip=telemetry(c).slip;
   const catchAmount=clamp(steer*slip/.32,0,1);
-  const limit=.57/(1+.075*speed*(1-catchAmount));
-  c.steer=follow(c.steer,steer*limit,!steer?2.6:steer*c.steer<0?3:1.55+catchAmount);
+  // Extra lock only while catching a large slide. Ordinary turns keep the v0.7 rack.
+  const rack=.57+.22*clamp((steer*slip-.24)/.36,0,1);
+  const limit=rack/(1+.075*speed*(1-catchAmount));
+  c.steer=follow(c.steer,steer*limit,!steer?2.6:steer*c.steer<0?3:1.55+1.6*catchAmount);
   if(Boolean(input.reverse)!==c.reverse && speed<.35){
     c.reverse=Boolean(input.reverse);
     c.gas=0;
@@ -41,6 +66,9 @@ export function step(c,input,sample){
   const normalG=g*center.ny;
   const frontShare=clamp((rear-height*c.ax/normalG)/base,.22,.78);
   const transfer=clamp(height*c.az/(track*normalG),-.42,.42);
+  // Mild limited slip under power. Transfer equal and opposite forces using the previous tick.
+  const [left=0,right=0]=c.rearOmega;
+  const bias=clamp((right-left)*16,-250,250);
   let fx=0,fz=0,moment=0;
   for(let i=0;i<4;i++){
     const {x,z}=wheels[i],leading=x>0;
@@ -53,23 +81,23 @@ export function step(c,input,sample){
     const vx=c.vx-c.rate*rz,vz=c.vz+c.rate*rx;
     const longitudinal=a*vx+b*vz,lateral=a*vz-b*vx;
     const load=mass*normalG*(leading?frontShare:1-frontShare)*(.5-Math.sign(z)*transfer);
-    const limit=load*contact.mu*(leading?1.06:1-.45*c.lock);
-    const thrust=c.reverse
-      ? -spec.reverseForce*clamp((6+longitudinal)/2,-1,1)
-      : spec.drive*Math.min(1,21/Math.max(1,speed));
-    const drive=leading?0:thrust*.5*c.gas*(1-c.lock);
+    const limit=load*contact.mu*(leading?1.06:1-.55*c.lock);
     const brake=spec.brakes*c.brake*(leading?.33:.17)+(leading?0:4200*c.lock);
     const rolling=contact.kind==='ground'?320:contact.kind==='gravel'?95:36;
-    const push=drive-(brake+rolling)*Math.tanh(longitudinal/.38);
     // Slip velocity regularisation prevents the tyre law becoming singular at rest.
-    const side=-limit*Math.tanh(lateral/(.58+Math.abs(longitudinal)*(leading?.086:.094)));
-    const scale=Math.min(1,limit/Math.max(1e-8,Math.hypot(push,side)));
+    const corner=Math.tanh(lateral/(.58+Math.abs(longitudinal)*(leading?.086:.06)));
+    // Reserve some lateral grip before solving drive force, then enforce the friction circle.
+    const push=leading?-(brake+rolling)*Math.tanh(longitudinal/.38):
+      rearForce(c,i-2,longitudinal,limit*Math.sqrt(1-.36*corner*corner),brake,rolling,i===2?bias:-bias);
+    const remaining=Math.sqrt(Math.max(0,limit*limit-push*push));
+    const side=leading?-corner*limit:clamp(-corner*limit,-remaining,remaining);
+    const scale=leading?Math.min(1,limit/Math.max(1e-8,Math.hypot(push,side))):1;
     const wx=(push*a-side*b)*scale,wz=(push*b+side*a)*scale;
     fx+=wx; fz+=wz;
     moment+=rx*wz-rz*wx;
     c.loads[i]=load;
     c.usage[i]=scale*Math.hypot(push,side)/limit;
-    c.spin[i]+=longitudinal*DT/radius*(leading?1:1-c.lock);
+    c.spin[i]+=DT*(leading?longitudinal/radius:c.rearOmega[i-2]);
   }
   // Filter the previous tyre acceleration for quasi-static weight transfer.
   c.ax+=.08*((co*fx+si*fz)/mass-c.ax);

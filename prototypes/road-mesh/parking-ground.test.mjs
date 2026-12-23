@@ -12,8 +12,8 @@ const ground=lotSurface({attributes:{
 test('worn asphalt reduces grip locally and the central aisle stays flat',()=>{
   assert.equal(ground.sample(start.x,start.z).mu,1);
   assert.equal(ground.sample(0,0).mu,1);
-  assert.ok(ground.sample(-32,9).mu<.6);
-  assert.ok(ground.sample(34,-17).mu<.6);
+  assert.equal(ground.sample(-32,9).mu,.75);
+  assert.equal(ground.sample(34,-17).mu,.75);
   assert.equal(elevation(0,0),0);
   assert.ok(elevation(38,17)>.3 && elevation(-36,-19)<-.2);
   for(let x=-80;x<=80;x++)for(let z=-60;z<=60;z++){

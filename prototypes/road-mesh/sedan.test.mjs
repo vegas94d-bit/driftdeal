@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawn,step,telemetry,fixedClock,spec} from './sedan.mjs';
+import {spawn,step,telemetry,fixedClock,spec,DT} from './sedan.mjs';
 import {makeSurface} from './contact.mjs';
 
 const flat=()=>({nx:0,ny:1,nz:0,mu:1,kind:'road'});
@@ -74,6 +74,44 @@ test('handbrake initiates slip, countersteer catches it and rear grip ramps back
   assert.ok(Math.abs(run(c,180).slip)<.01);
 });
 
+test('rear wheels spin independently on split grip and reconverge on lift',()=>{
+  const c=car();
+  c.vx=10;
+  const split=(x,z)=>({...flat(),mu:z<0?.55:1});
+  run(c,48,{gas:1},split);
+  assert.ok(c.rearSlip[0]>.25 && c.rearSlip[1]<.15);
+  assert.ok(c.rearOmega[0]>c.rearOmega[1] && c.spin[2]>c.spin[3]);
+  const before=c.rearOmega[0],angle=c.spin[2];
+  run(c,1);
+  assert.ok(c.rearOmega[0]>before*.8);
+  assert.ok(Math.abs(c.spin[2]-angle-c.rearOmega[0]*DT)<1e-10);
+  run(c,90);
+  assert.ok(c.rearSlip.every(v=>Math.abs(v)<.02));
+});
+
+test('brake holds the rear wheels still, release rolls them forward without reversing',()=>{
+  const c=car();
+  c.vx=14;
+  run(c,45,{hand:true});
+  assert.ok(c.vx>10 && c.rearOmega.every(w=>Math.abs(w)<1e-8));
+  assert.ok(c.rearSlip.every(s=>Math.abs(s+1)<1e-8));
+  run(c,80);
+  assert.ok(c.rearOmega.every(w=>w>0));
+  assert.ok(c.rearSlip.every(s=>Math.abs(s)<.01));
+});
+
+test('throttle sustains more of an 18 degree slide than coasting at 40 km/h',()=>{
+  function slide(gas){
+    const c=car();
+    c.vx=40/3.6;
+    c.yaw=Math.PI/10;
+    c.rate=.65;
+    return -run(c,120,{gas}).slip*180/Math.PI;
+  }
+  const powered=slide(1);
+  assert.ok(powered>6 && powered<18 && powered>slide(0)+4);
+});
+
 test('fixed steps agree at 30, 60 and 144 frames per second',()=>{
   function drive(fps){
     const c=car();
@@ -100,6 +138,7 @@ test('mixed grip stress keeps each wheel within its friction circle',()=>{
     step(c,{gas:1,steer:Math.sin(i/83),hand:i%470<42,brake:i%733<25?1:0},
       (x,z)=>({...flat(),mu:Math.cos(z)>.2?.47:1}));
     assert.ok(c.usage.every(v=>v>=0&&v<=1.000001));
+    assert.ok(c.rearOmega.every(Number.isFinite) && c.rearSlip.every(Number.isFinite));
     assert.ok(Math.hypot(c.vx,c.vz)<70 && Math.abs(c.rate)<8);
     assert.ok(Number.isFinite(c.x+c.z+c.yaw));
   }

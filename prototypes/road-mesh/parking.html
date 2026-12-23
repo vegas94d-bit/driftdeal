@@ -2,7 +2,7 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Driftdeal · Луна 24 · Полигон v0.7</title>
+<title>Driftdeal · Луна 24 · Полигон v0.8</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;background:#090f21;color:#f6fafc;font:14px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
@@ -24,7 +24,7 @@ strong{color:white}#error{position:fixed;top:45%;left:10%;color:white;background
 <script type="importmap">
 {"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}
 </script>
-<header><i></i><div><b>DRIFTDEAL</b><small>ЛУНА 24 &nbsp; / &nbsp; ПОЛИГОН</small></div></header>
+<header><i></i><div><b>DRIFTDEAL</b><small>ЛУНА 24 &nbsp; / &nbsp; ПОЛИГОН v0.8</small></div></header>
 <aside><div id="race"></div><div id="grip"></div></aside>
 <div id="telemetry" hidden></div>
 <footer><strong>W S</strong> Газ / тормоз &nbsp; <strong>A D</strong> Руль &nbsp; <strong>Space</strong> Ручник<br>
@@ -34,7 +34,7 @@ strong{color:white}#error{position:fixed;top:45%;left:10%;color:white;background
 import * as T from 'three';
 import {createDrive} from './drive.mjs';
 import {dressSedan} from './coachwork.mjs';
-import {lotSurface,start,poles,elevation,wear} from './parking-ground.mjs';
+import {lotSurface,start,poles,elevation,wear,grip as gripAt} from './parking-ground.mjs';
 
 try{
 const renderer=new T.WebGLRenderer({antialias:true});
@@ -351,7 +351,7 @@ function frame(time){
     light.intensity=160*T.MathUtils.smoothstep(24-d,0,12);
   });
   const a=wear(x,z);
-  grip.textContent=(a>.62?'Грязный':a>.2?'Старый':'Чистый')+' асфальт   ·   μ '+(1-.43*a).toFixed(2);
+  grip.textContent=(a>.62?'Грязный':a>.2?'Старый':'Чистый')+' асфальт   ·   μ '+gripAt(x,z).toFixed(2);
   grip.style.color=a>.2?'#ffba75':'#92efe4';
   renderer.render(scene,camera);
   requestAnimationFrame(frame);

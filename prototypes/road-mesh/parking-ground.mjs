@@ -21,6 +21,8 @@ export function wear(x,z){
     +.7*patch(u-59,v-36,15,12));
 }
 
+export const grip=(x,z)=>1-.25*wear(x,z);
+
 export function lotSurface(geometry){
   const runs=[bounds,...poles.map(([x,z])=>Array.from({length:9},(_,i)=>
     [x+.48*Math.cos(i*Math.PI/4),z+.48*Math.sin(i*Math.PI/4)]))]
@@ -29,7 +31,7 @@ export function lotSurface(geometry){
     normals:geometry.attributes.normal.array,indices:geometry.index.array,kind:'road',mu:1}],runs);
   return {collide,sample(x,z){
     const p=sample(x,z);
-    if(p)p.mu=1-.43*wear(x,z);
+    if(p)p.mu=grip(x,z);
     return p;
   }};
 }

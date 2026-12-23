@@ -213,11 +213,12 @@ export function createDrive(T,scene,camera,light){
       'Занос '+deg(slip)+'°    Рыскание '+deg(c.rate)+'°/с',
       'Газ '+pct(c.gas)+'    Тормоз '+pct(c.brake),
       'Руль '+deg(c.steer)+'°    Ручник '+pct(c.lock),
+      'Скольжение ЗЛ '+pct(c.rearSlip[0])+'   ЗП '+pct(c.rearSlip[1]),
       ({road:'Асфальт',gravel:'Обочина',ground:'Грунт'})[p.kind]+'    μ '+p.mu.toFixed(2)+'    '+Math.round(fps)+' FPS',
       'Контакты '+hits+'    Возвраты '+resets
     ].join('\n');
     hud.dataset.pose=JSON.stringify({x:c.x,z:c.z,yaw:c.yaw,rate:c.rate,steer:c.steer,
-      reverse:c.reverse,speed,slip,progress,finished,hits,resets,fps,kind:p.kind,y:p.y});
+      reverse:c.reverse,speed,slip,rearSlip:c.rearSlip,progress,finished,hits,resets,fps,kind:p.kind,y:p.y});
   }
   return {enter,enterFree:(point,ground)=>start([{...point,distance:0}],ground),exit,frame,get active(){return active;}};
 }
