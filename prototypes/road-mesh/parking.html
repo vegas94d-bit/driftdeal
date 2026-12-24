@@ -45,6 +45,7 @@ strong{color:white}#error{position:fixed;top:45%;left:10%;color:white;background
   <button data-tune="B">2 · B Grip</button>
   <button data-tune="C">3 · C Simcade</button>
   <button id="sound" title="M — переключить звук">Включить звук</button>
+  <div><button id="tyre" aria-pressed="true" title="T — сменить комплект на обеих осях">T · 215/50 R16</button></div>
   <div id="device"></div>
   <button id="record" aria-pressed="false">● Автозапись при старте · L</button>
   <button id="mark" hidden></button>
@@ -62,7 +63,7 @@ strong{color:white}#error{position:fixed;top:45%;left:10%;color:white;background
 <script type="module">
 import * as T from 'three';
 import {createDrive} from './drive.mjs';
-import {lotTunes as tunes} from './sedan.mjs';
+import {lotTunes as tunes,r16} from './sedan.mjs';
 import {gamepadReader,parkingAudio} from './parking-controls.mjs';
 import {parkingLog} from './parking-log.mjs';
 import {dressSedan} from './coachwork.mjs';
@@ -361,6 +362,14 @@ const device=document.querySelector('#device'),footer=document.querySelector('fo
 const keyboard=footer.innerHTML,power=document.querySelector('#power'),braking=document.querySelector('#braking');
 const tach=document.querySelector('#rpm'),bar=tach.querySelector('progress'),digits=tach.querySelector('span');
 let mode=2,connected;
+const tyreButton=document.querySelector('#tyre');
+let tyre=r16;
+tyreButton.onclick=()=>{
+  tyre=tyre?undefined:r16;
+  tyreButton.setAttribute('aria-pressed',String(!!tyre));
+  tyreButton.textContent=tyre?'T · 215/50 R16':'T · Исходные v0.11';
+  tyreButton.blur();
+};
 function selectMode(index){
   mode=(index+buttons.length)%buttons.length;
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)));
@@ -369,6 +378,7 @@ buttons.forEach((b,i)=>b.onclick=()=>{selectMode(i);b.blur();});
 selectMode(mode);
 addEventListener('keydown',e=>{
   if(!e.repeat && /^Digit[123]$/.test(e.code))selectMode(Number(e.code.at(-1))-1);
+  if(!e.repeat && e.code==='KeyT' && !e.ctrlKey && !e.metaKey && !e.altKey)tyreButton.click();
 });
 const beams=new T.SpotLight(0xffefcb,320,36,.5,.75,1.4);
 scene.add(beams,beams.target);
@@ -392,7 +402,7 @@ function frame(time){
   }
   if(pad.change)selectMode(mode+pad.change);
   const profile=buttons[mode].dataset.tune;
-  drive.frame(time,{...pad,tune:tunes[profile],profile,log:logger(pad)});
+  drive.frame(time,{...pad,tune:tunes[profile],profile,tyre,log:logger(pad)});
   const box=drive.car.box;
   if(box){
     bar.value=box.rpm;

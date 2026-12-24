@@ -1,7 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {makeLog} from './parking-log.mjs';
-import {step,spawn,lotTunes} from './sedan.mjs';
+import {step,spawn,lotTunes,r16} from './sedan.mjs';
+
+test('215/50 R16 swap keeps the gear, tread speed and both CSV events between samples',async()=>{
+  const c=spawn({x:0,z:0}),log=makeLog();
+  c.vx=10;
+  const input={tune:lotTunes.C,gas:.1};
+  function run(tyre){
+    step(c,{...input,tyre},()=>({y:0,ny:1,nx:0,nz:0,mu:1}));
+    log.sample({car:c,hits:0},input,'C',true);
+  }
+  assert.ok(Math.abs(r16.radius-.3107)<1e-8);
+  run(undefined);
+  const gear=c.box.gear,omega=c.rearOmega[0];
+  run(r16);
+  assert.ok(Math.abs(c.rearOmega[0]*r16.radius-omega*.315)<.15);
+  assert.equal(c.box.gear,gear);
+  run(undefined);
+  const rows=(await log.blob().text()).trim().split('\n');
+  assert.deepEqual(rows.map(row=>row.split(',').at(-1)),['tyre','v0.11','215/50R16','v0.11']);
+});
 
 test('CSV samples at 20 Hz and retains short events across profiles and resets',async()=>{
   const log=makeLog();

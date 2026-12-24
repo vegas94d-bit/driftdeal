@@ -111,6 +111,30 @@ function sedan(T){
   return {root,tyres};
 }
 
+// C33 v0.6 has one mesh per wheel. Keep the tread shoulder and resize the
+// rim and sidewall separately in the mesh's local XY plane, without touching the GLB.
+function fitTyre(data,tyre){
+  const {rim}=data;
+  if(!tyre){
+    if(data.stockGeometry)rim.geometry=data.stockGeometry;
+    return;
+  }
+  if(!data.smallGeometry){
+    data.stockGeometry=rim.geometry;
+    const geometry=data.smallGeometry=rim.geometry.clone();
+    const p=geometry.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),r=Math.hypot(x,y);
+      const k=r<=.251?tyre.rim/.251:
+        (tyre.rim+(r-.251)*(tyre.radius-tyre.rim)/(.330118-.251))/r;
+      p.setXYZ(i,x*k,y*k,p.getZ(i)*tyre.width/.24511);
+    }
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+  }
+  rim.geometry=data.smallGeometry;
+}
+
 export function poseWheel(wheel,i,car,roadOffset){
   const {rim,radius}=wheel.userData;
   const b=car.body;
@@ -120,12 +144,23 @@ export function poseWheel(wheel,i,car,roadOffset){
     const authored=-Math.sign(wheels[i].z)*.112;
     wheel.rotation.set(b?b.camber[i]-authored:0,steer,0,'YXZ');
     // Local +Z points left after the model's half-turn. Preserve authored camber.
-    rim.rotation.z=car.spin[i]*spec.radius/radius;
+    fitTyre(wheel.userData,car.tyre);
+    const data=wheel.userData;
+    const scale=car.tyre?1:spec.radius/radius;
+    if(data.car!==car){
+      data.car=car;
+      data.phase=0;
+    }else if(data.scale!==scale){
+      data.phase+=data.lastSpin*(data.scale-scale);
+    }
+    data.lastSpin=car.spin[i];
+    data.scale=scale;
+    rim.rotation.z=car.spin[i]*scale+data.phase;
   }else{
     const camber=-Math.sign(wheels[i].z)*(i<2?.064:.052);
     wheel.rotation.set(b?b.camber[i]:camber,steer,-car.spin[i],'YXZ');
   }
-  wheel.position.y=(radius??(spec.radius+.005))+roadOffset;
+  wheel.position.y=(car.tyre?.radius??radius??(spec.radius+.005))+roadOffset;
 }
 
 export function createDrive(T,scene,camera,light){
@@ -168,7 +203,7 @@ export function createDrive(T,scene,camera,light){
     advance=fixedClock(()=>{
       const input={gas:down('KeyW')||pad?.gas||0,back:down('KeyS')||pad?.back||0,
         steer:(down('KeyD')-down('KeyA'))||pad?.steer||0,hand:down('Space')||pad?.hand,
-        shift:pendingShift,tune:pad?.tune};
+        shift:pendingShift,tune:pad?.tune,tyre:pad?.tyre};
       pendingShift=0;
       run.tick(input);
       pad?.log?.sample(run.state,input,pad.profile,pad.connected);
@@ -224,11 +259,12 @@ export function createDrive(T,scene,camera,light){
     if(b){
       const roadRotation=root.quaternion.clone();
       root.rotation.set(-b.roll,-c.yaw,b.pitch,'YZX');
-      root.position.y=b.y;
+      const drop=c.tyre ? .330118-c.tyre.radius : 0;
+      root.position.y=b.y-drop;
       if(shadow){
         shadow.quaternion.copy(root.quaternion).invert().multiply(roadRotation);
         shadow.rotateX(-Math.PI/2);
-        shadow.position.y=p.y-b.y+.038;
+        shadow.position.y=p.y-root.position.y+.038;
       }
     }else if(shadow){
       shadow.rotation.set(-Math.PI/2,0,0);
@@ -238,7 +274,7 @@ export function createDrive(T,scene,camera,light){
       const {x,z}=wheel.position;
       const q=root.localToWorld(new T.Vector3(x,0,z));
       const contact=surface.sample(q.x,q.z);
-      const offset=contact?contact.y-q.y:0;
+      const offset=contact?contact.y-q.y-(b?b.y-root.position.y:0):0;
       const stroke=i<2 ? .05 : .055;
       poseWheel(wheel,i,c,b?Math.max(-stroke,Math.min(stroke,offset)):offset);
     });

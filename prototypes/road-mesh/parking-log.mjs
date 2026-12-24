@@ -3,13 +3,13 @@ import {DT,telemetry} from './sedan.mjs';
 const header='sim_s,profile,pad_connected,reset,hits,marker,gas_input,brake_reverse_input,steer_input,handbrake,gas,brake,reverse,x_m,z_m,speed_kmh,yaw_deg,slip_deg,yaw_rate_deg_s,steer_deg,front_left_deg,front_right_deg,pitch_deg,roll_deg,rear_slip_l,rear_slip_r,'+
   ['load_N','travel_mm','mu','slip_angle_deg','lateral_N','longitudinal_N','usage'].flatMap(key=>
     ['fl','fr','rl','rr'].map(id=>key+'_'+id)).join(',')+
-  ',gear,rpm,shift_request,shifting,downshift_blocked,boost_fraction,wheel_rpm_rl,wheel_rpm_rr';
+  ',gear,rpm,shift_request,shifting,downshift_blocked,boost_fraction,wheel_rpm_rl,wheel_rpm_rr,tyre';
 const deg=x=>x*180/Math.PI;
 const round=x=>Number.isFinite(x)?Math.round(x*10000)/10000:'';
 
 export function makeLog(){
   const rows=[header+'\n'];
-  let tick=0,lastCar,lastHits=0,lastProfile,marker=0,pending=false,lastHand=false,lastGear;
+  let tick=0,lastCar,lastHits=0,lastProfile,marker=0,pending=false,lastHand=false,lastGear,lastTyre;
   return {
     mark(){pending=true;},
     get markers(){return marker;},
@@ -20,7 +20,7 @@ export function makeLog(){
       const hand=!!input.hand;
       const gear=c.reverse?-1:c.box?.gear;
       const event=reset || pending || hits!==lastHits || profile!==lastProfile || hand!==lastHand ||
-        input.shift || gear!==lastGear;
+        input.shift || gear!==lastGear || c.tyre!==lastTyre;
       if(tick++%6 && !event)return;
       const {speed,slip}=telemetry(c),b=c.body;
       const row=[tick*DT,profile,+!!connected,+reset,hits,pending?++marker:0,
@@ -36,10 +36,12 @@ export function makeLog(){
       }
       row.push(gear,c.box?.rpm,input.shift||0,+!!c.box?.shift,+!!c.box?.blocked,c.box?.boost);
       row.push(c.rearOmega[0]*30/Math.PI,c.rearOmega[1]*30/Math.PI);
+      row.push(c.tyre?.name??'v0.11');
       rows.push(row.map(v=>typeof v==='string'?v:round(v)).join(',')+'\n');
       pending=false;
       lastCar=c;
       lastGear=gear;
+      lastTyre=c.tyre;
       lastHits=hits;
       lastProfile=profile;
       lastHand=hand;

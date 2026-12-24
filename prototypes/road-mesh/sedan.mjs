@@ -4,7 +4,10 @@ import {transmission} from './gearbox.mjs';
 export const DT=1/120;
 export const spec={mass:1390,inertia:2850,front:1.26,rear:1.41,track:1.51,
   height:.51,radius:.315,wheelInertia:1.6,drive:6250,reverseForce:3700,brakes:13100};
-const {mass,inertia,front,rear,track,height,radius}=spec;
+const {mass,inertia,front,rear,track,height}=spec;
+// Geometric radius as rolling approximation. Grip and stiffness are test settings.
+export const r16={name:'215/50R16',width:.215,rim:.2032,radius:.2032+.215*.50,
+  grip:.96,stiffness:.90};
 // Equal straight-line torque. Only the lot supplies a tune, the road keeps v0.8.
 const baseline={coupling:16,bias:250,reserve:.36,damping:.67};
 export const tunes={
@@ -33,6 +36,7 @@ export function spawn({x,z,tx=1,tz=0}) {
 // Solve I*dω/dt = (drive - brake - Fx)*radius in tread speed units.
 // Implicit tyre stiffness keeps the contact stable even near a stop.
 function rearForce(c,j,v,capacity,brake,rolling,bias,tune){
+  const radius=c.tyre?.radius??spec.radius;
   const tread=(c.rearOmega[j]??v/radius)*radius;
   const gain=DT*radius*radius/spec.wheelInertia;
   // Taper at high tread speed so an unloaded wheel cannot spin up indefinitely.
@@ -43,7 +47,7 @@ function rearForce(c,j,v,capacity,brake,rolling,bias,tune){
   const free=tread+gain*(drive*.5+(drive?bias:0))*throttle*(1-c.lock);
   if(c.box)brake+=c.box.drag*.5*(1-c.lock);
   const ref=Math.max(2,Math.abs(v));
-  const k=capacity*(tune.progressive?12:10)/ref;
+  const k=capacity*(tune.progressive?12:10)*(c.tyre?.stiffness??1)/ref;
   // Brake torque can hold a stopped wheel, but cannot turn it backwards.
   const hold=free/gain-clamp(-k*v,-capacity,capacity);
   const available=free-gain*clamp(hold,-brake-rolling,brake+rolling);
@@ -67,6 +71,14 @@ export function telemetry(c) {
 
 export function step(c,input,sample){
   const tune=input.tune??baseline;
+  const tyre=input.tyre;
+  const radius=tyre?.radius??spec.radius;
+  if(c.tyre!==tyre){
+    // Preserve tread speed on a live tyre swap.
+    const ratio=(c.tyre?.radius??spec.radius)/radius;
+    c.rearOmega=c.rearOmega.map(w=>w*ratio);
+    c.tyre=tyre;
+  }
   const co=Math.cos(c.yaw),si=Math.sin(c.yaw);
   const speed=Math.hypot(c.vx,c.vz);
   const steer=clamp(input.steer||0,-1,1);
@@ -115,12 +127,12 @@ export function step(c,input,sample){
     const longitudinal=a*vx+b*vz,lateral=a*vz-b*vx;
     const load=c.body?c.loads[i]:mass*normalG*(leading?frontShare:1-frontShare)*(.5-Math.sign(z)*transfer);
     const frontGrip=tune.grip?1.10:1.06;
-    const limit=load*contact.mu*(leading?frontGrip:1-.55*c.lock)*(c.body?.grip[i]??1);
-    const brake=spec.brakes*c.brake*(leading?.33:.17)+(leading?0:4200*c.lock);
+    const limit=load*contact.mu*(leading?frontGrip:1-.55*c.lock)*(c.body?.grip[i]??1)*(tyre?.grip??1);
+    const brake=(spec.brakes*c.brake*(leading?.33:.17)+(leading?0:4200*c.lock))*(spec.radius/radius);
     const rolling=contact.kind==='ground'?320:contact.kind==='gravel'?95:36;
     // Slip velocity regularisation prevents the tyre law becoming singular at rest.
     const compliance=leading?(tune.grip ? .067 : .086):.06;
-    const ratio=lateral/(.58+Math.abs(longitudinal)*compliance);
+    const ratio=lateral*(tyre?.stiffness??1)/(.58+Math.abs(longitudinal)*compliance);
     const fade=c.body && leading ? (tune.grip ? .10 : .14)*Math.tanh(Math.max(0,Math.abs(ratio)-1.9)*.6) : 0;
     const corner=Math.tanh(ratio)*(1-fade);
     // Reserve some lateral grip before solving drive force, then enforce the friction circle.
