@@ -2,7 +2,7 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Driftdeal · Луна 24 · Полигон v0.8</title>
+<title>Driftdeal · Луна 24 · Полигон v0.9</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;background:#090f21;color:#f6fafc;font:14px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
@@ -16,6 +16,16 @@ aside,footer,#telemetry{background:#071120de;border:1px solid #c0dcff33;border-r
 aside{left:3vw;bottom:5vh;min-width:192px;border-left:3px solid #ffae61}
 #race{font:bold italic 25px Arial}
 #grip{color:#92efe4;margin-top:6px}
+nav{position:fixed;z-index:2;right:3vw;top:4vh;background:#071120ed;padding:7px;border-radius:12px;border:1px solid #c0dcff33}
+button{background:transparent;color:#e2ecfe;font:600 13px "Segoe UI";cursor:pointer;border:none;padding:9px 13px;border-radius:7px}
+button:hover{background:#ffffff24}
+button[aria-pressed=true]:not(#sound){background:#ffb365;color:#161828}
+#sound{color:#a6e5ec;border-left:1px solid #ffffff33}
+#device{font-size:12px;color:#cddbef;margin:6px 6px 2px}
+#meters{display:flex;gap:12px;align-items:center;margin-top:9px;font-size:11px}
+progress{accent-color:#74e6d5;width:52px;height:7px}
+#braking{accent-color:#ff9968}
+@media(max-width:800px){nav{top:12px;right:10px}header{display:none}button{padding:9px 7px;font-size:11px}#telemetry{top:85px}}
 #telemetry{white-space:pre;top:14vh;left:3vw;font:13px/1.65 Consolas,monospace}
 footer{right:3vw;bottom:5vh;color:#cddbef;line-height:1.9;font-size:12px}
 strong{color:white}#error{position:fixed;top:45%;left:10%;color:white;background:#39151b}
@@ -24,8 +34,18 @@ strong{color:white}#error{position:fixed;top:45%;left:10%;color:white;background
 <script type="importmap">
 {"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}
 </script>
-<header><i></i><div><b>DRIFTDEAL</b><small>ЛУНА 24 &nbsp; / &nbsp; ПОЛИГОН v0.8</small></div></header>
-<aside><div id="race"></div><div id="grip"></div></aside>
+<header><i></i><div><b>DRIFTDEAL</b><small>ЛУНА 24 &nbsp; / &nbsp; ПОЛИГОН v0.9</small></div></header>
+<nav aria-label="Настройки заезда">
+  <button data-tune="A">1 · A Balanced</button>
+  <button data-tune="B">2 · B Drift</button>
+  <button data-tune="C">3 · C Aggressive</button>
+  <button id="sound" title="M — переключить звук">Включить звук</button>
+  <div id="device"></div>
+</nav>
+<audio id="motor" preload="none" src="assets/audio/motor.mp3"></audio>
+<audio id="skid" preload="none" src="assets/audio/skid.mp3"></audio>
+<aside><div id="race"></div><div id="grip"></div>
+<div id="meters">Газ <progress id="power" max="1" value="0"></progress> Тормоз <progress id="braking" max="1" value="0"></progress></div></aside>
 <div id="telemetry" hidden></div>
 <footer><strong>W S</strong> Газ / тормоз &nbsp; <strong>A D</strong> Руль &nbsp; <strong>Space</strong> Ручник<br>
 <strong>R</strong> На старт &nbsp; <strong>C</strong> Камера &nbsp; <strong>H</strong> Телеметрия</footer>
@@ -33,6 +53,8 @@ strong{color:white}#error{position:fixed;top:45%;left:10%;color:white;background
 <script type="module">
 import * as T from 'three';
 import {createDrive} from './drive.mjs';
+import {tunes} from './sedan.mjs';
+import {gamepadReader,parkingAudio} from './parking-controls.mjs';
 import {dressSedan} from './coachwork.mjs';
 import {lotSurface,start,poles,elevation,wear,grip as gripAt} from './parking-ground.mjs';
 
@@ -322,15 +344,45 @@ const drive=createDrive(T,scene,camera,sun);
 const chassis=scene.children.at(-1);
 dressSedan(chassis);
 drive.enterFree(start,ground);
+const audio=parkingAudio(document.querySelector('#sound'));
+const readPad=gamepadReader(),buttons=[...document.querySelectorAll('[data-tune]')];
+const device=document.querySelector('#device'),footer=document.querySelector('footer');
+const keyboard=footer.innerHTML,power=document.querySelector('#power'),braking=document.querySelector('#braking');
+let mode=1,connected;
+function selectMode(index){
+  mode=(index+buttons.length)%buttons.length;
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)));
+}
+buttons.forEach((b,i)=>b.onclick=()=>{selectMode(i);b.blur();});
+selectMode(mode);
+addEventListener('keydown',e=>{
+  if(!e.repeat && /^Digit[123]$/.test(e.code))selectMode(Number(e.code.at(-1))-1);
+});
 const beams=new T.SpotLight(0xffefcb,320,36,.5,.75,1.4);
 scene.add(beams,beams.target);
 const grip=document.querySelector('#grip');
 const lights=[0,1].map(()=>{
   const light=new T.PointLight(0xffcb8b,0,25,2);scene.add(light);return light;
 });
-let paint;
+let paint,gamepads=!!navigator.getGamepads;
 function frame(time){
-  drive.frame(time);
+  let pads=[];
+  if(gamepads && document.hasFocus()){
+    try{pads=navigator.getGamepads();}
+    catch{gamepads=false;}
+  }
+  const pad=readPad(pads);
+  if(connected!==Boolean(pad.connected)){
+    connected=Boolean(pad.connected);
+    device.textContent=connected?'Геймпад подключён · ◀ ▶ смена режима':gamepads?
+      'Клавиатура · Для подключения геймпада нажми на нём кнопку':'Клавиатура · Браузер ограничил доступ к геймпаду';
+    footer.innerHTML=connected?'<strong>Левый стик</strong> Руль &nbsp; <strong>R2 / L2</strong> Газ / тормоз &nbsp; <strong>✕</strong> Ручник<br><strong>□</strong> На старт &nbsp; <strong>△</strong> Камера &nbsp; <strong>Options</strong> Телеметрия':keyboard;
+  }
+  if(pad.change)selectMode(mode+pad.change);
+  drive.frame(time,{...pad,tune:tunes[buttons[mode].dataset.tune]});
+  power.value=drive.car.gas;
+  braking.value=drive.car.brake;
+  audio(drive.car);
   const {x,z}=chassis.position;
   sky.position.copy(camera.position);
   sun.target.position.copy(chassis.position);

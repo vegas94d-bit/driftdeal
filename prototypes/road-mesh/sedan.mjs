@@ -3,6 +3,13 @@ export const DT=1/120;
 export const spec={mass:1390,inertia:2850,front:1.26,rear:1.41,track:1.51,
   height:.51,radius:.315,wheelInertia:1.6,drive:6250,reverseForce:3700,brakes:13100};
 const {mass,inertia,front,rear,track,height,radius}=spec;
+// Equal straight-line torque. Only the lot supplies a tune, the road keeps v0.8.
+const baseline={coupling:16,bias:250,reserve:.36,damping:.67};
+export const tunes={
+  A:{coupling:20,bias:400,reserve:.36,damping:.65},
+  B:{coupling:32,bias:720,reserve:.34,damping:.62},
+  C:{coupling:48,bias:1050,reserve:.31,damping:.59}
+};
 const base=front+rear,g=9.81;
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 const follow=(a,b,speed)=>a+clamp(b-a,-speed*DT,speed*DT);
@@ -43,6 +50,7 @@ export function telemetry(c) {
 }
 
 export function step(c,input,sample){
+  const tune=input.tune??baseline;
   const co=Math.cos(c.yaw),si=Math.sin(c.yaw);
   const speed=Math.hypot(c.vx,c.vz);
   const steer=clamp(input.steer||0,-1,1);
@@ -68,7 +76,7 @@ export function step(c,input,sample){
   const transfer=clamp(height*c.az/(track*normalG),-.42,.42);
   // Mild limited slip under power. Transfer equal and opposite forces using the previous tick.
   const [left=0,right=0]=c.rearOmega;
-  const bias=clamp((right-left)*16,-250,250);
+  const bias=clamp((right-left)*tune.coupling,-tune.bias,tune.bias);
   let fx=0,fz=0,moment=0;
   for(let i=0;i<4;i++){
     const {x,z}=wheels[i],leading=x>0;
@@ -88,7 +96,7 @@ export function step(c,input,sample){
     const corner=Math.tanh(lateral/(.58+Math.abs(longitudinal)*(leading?.086:.06)));
     // Reserve some lateral grip before solving drive force, then enforce the friction circle.
     const push=leading?-(brake+rolling)*Math.tanh(longitudinal/.38):
-      rearForce(c,i-2,longitudinal,limit*Math.sqrt(1-.36*corner*corner),brake,rolling,i===2?bias:-bias);
+      rearForce(c,i-2,longitudinal,limit*Math.sqrt(1-tune.reserve*corner*corner),brake,rolling,i===2?bias:-bias);
     const remaining=Math.sqrt(Math.max(0,limit*limit-push*push));
     const side=leading?-corner*limit:clamp(-corner*limit,-remaining,remaining);
     const scale=leading?Math.min(1,limit/Math.max(1e-8,Math.hypot(push,side))):1;
@@ -104,7 +112,7 @@ export function step(c,input,sample){
   c.az+=.08*((co*fz-si*fx)/mass-c.az);
   c.vx+=DT*((fx-.48*speed*c.vx)/mass+normalG*center.nx);
   c.vz+=DT*((fz-.48*speed*c.vz)/mass+normalG*center.nz);
-  c.rate+=DT*(moment/inertia-.67*c.rate);
+  c.rate+=DT*(moment/inertia-tune.damping*c.rate);
   if(speed<.08 && !c.gas && (c.brake>.15||c.lock>.1) && Math.abs(c.rate)<.08)
     c.vx=c.vz=c.rate=0;
   c.x+=DT*c.vx;

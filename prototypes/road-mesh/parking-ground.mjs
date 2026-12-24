@@ -21,7 +21,7 @@ export function wear(x,z){
     +.7*patch(u-59,v-36,15,12));
 }
 
-export const grip=(x,z)=>1-.25*wear(x,z);
+export const grip=(x,z)=>1-.15*wear(x,z);
 
 export function lotSurface(geometry){
   const runs=[bounds,...poles.map(([x,z])=>Array.from({length:9},(_,i)=>

@@ -19,18 +19,18 @@ export function makeRun(stations, surface) {
   function tick(input){
     if(finished)return;
     // Only a fresh S press near rest selects reverse. Holding the brake stays a brake.
-    const back=Boolean(input.back);
+    const back=Number(input.back||0);
     const stopped=Math.hypot(car.vx,car.vz)<.35;
     let reverse=car.reverse;
     if(input.gas && stopped)reverse=false;
     else if(back && !backHeld && !input.gas && stopped)reverse=true;
-    backHeld=back;
+    backHeld=Boolean(back);
     if(input.gas || reverse)parked=false;
     if(parked)return;
     const oldX=car.x,oldZ=car.z;
     const braking=reverse?input.gas:back;
-    const pedals={...input,reverse,gas:reverse?Number(back):input.gas,
-      brake:braking?1:input.brake};
+    const pedals={...input,reverse,gas:reverse?back:input.gas,
+      brake:braking||input.brake};
     if(!step(car,pedals,surface.sample))return reset();
     if(surface.collide(car))hits++;
     const p=surface.sample(car.x,car.z);
@@ -127,6 +127,7 @@ export function createDrive(T,scene,camera,light){
   const keys=new Set(),hud=document.getElementById('telemetry'),status=document.getElementById('race');
   let active=false,inside=false,run,surface,advance,last,fps=0,total,orbit=0;
   const down=code=>Number(keys.has(code));
+  let pad=null;
   addEventListener('keydown',e=>{
     if(!active)return;
     if(['Space','KeyW','KeyS','KeyA','KeyD','KeyR','KeyC','KeyH'].includes(e.code))e.preventDefault();
@@ -152,8 +153,8 @@ export function createDrive(T,scene,camera,light){
     total=stations.at(-1).distance;
     active=true;
     last=performance.now();
-    advance=fixedClock(()=>run.tick({gas:down('KeyW'),back:down('KeyS'),
-      steer:down('KeyD')-down('KeyA'),hand:down('Space')}));
+    advance=fixedClock(()=>run.tick({gas:down('KeyW')||pad?.gas||0,back:down('KeyS')||pad?.back||0,
+      steer:(down('KeyD')-down('KeyA'))||pad?.steer||0,hand:down('Space')||pad?.hand,tune:pad?.tune}));
     document.body.classList.add('racing');
     frame(last);
   }
@@ -163,8 +164,12 @@ export function createDrive(T,scene,camera,light){
     keys.clear();
     document.body.classList.remove('racing');
   }
-  function frame(time){
+  function frame(time,controls=null){
     if(!active||!Number.isFinite(time))return;
+    pad=controls;
+    if(pad?.reset)run.reset(true);
+    if(pad?.camera)inside=!inside;
+    if(pad?.hud)hud.hidden=!hud.hidden;
     const dt=(time-last)/1000;
     last=time;
     if(dt>0)fps=fps?fps*.92+.08/dt:1/dt;
@@ -220,5 +225,6 @@ export function createDrive(T,scene,camera,light){
     hud.dataset.pose=JSON.stringify({x:c.x,z:c.z,yaw:c.yaw,rate:c.rate,steer:c.steer,
       reverse:c.reverse,speed,slip,rearSlip:c.rearSlip,progress,finished,hits,resets,fps,kind:p.kind,y:p.y});
   }
-  return {enter,enterFree:(point,ground)=>start([{...point,distance:0}],ground),exit,frame,get active(){return active;}};
+  return {enter,enterFree:(point,ground)=>start([{...point,distance:0}],ground),exit,frame,
+    get car(){return run?.state.car;},get active(){return active;}};
 }

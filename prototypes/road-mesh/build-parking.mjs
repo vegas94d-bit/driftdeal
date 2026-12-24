@@ -21,7 +21,8 @@ function bundle(code){
     return prefix+name;
   });
 }
-const html=bundle(local('parking.html'));
+const html=bundle(local('parking.html')).replace(/assets\/audio\/(motor|skid)\.mp3/g,path=>
+  'data:audio/mpeg;base64,'+readFileSync(new URL(path,root)).toString('base64'));
 const glb=readFileSync(new URL('assets/cars/c33-midnight/v06/C33_Midnight_v06.glb',root));
 writeFileSync(output,html.replace(/<script type="importmap">[^]*?<\/script>/,()=>`<!-- Three.js
 ${external('LICENSE')} -->
