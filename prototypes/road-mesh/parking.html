@@ -22,6 +22,9 @@ button:hover{background:#ffffff24}
 button[aria-pressed=true]:not(#sound){background:#ffb365;color:#161828}
 #sound{color:#a6e5ec;border-left:1px solid #ffffff33}
 #device{font-size:12px;color:#cddbef;margin:6px 6px 2px}
+#record{color:#ffa798}
+#record[aria-pressed=true]{background:#992e36;color:white}
+#saveLog{color:#a6e5ec;font-size:12px;margin:0 6px}
 #meters{display:flex;gap:12px;align-items:center;margin-top:9px;font-size:11px}
 progress{accent-color:#74e6d5;width:52px;height:7px}
 #braking{accent-color:#ff9968}
@@ -41,6 +44,9 @@ strong{color:white}#error{position:fixed;top:45%;left:10%;color:white;background
   <button data-tune="C">3 · C · Подвеска + руль</button>
   <button id="sound" title="M — переключить звук">Включить звук</button>
   <div id="device"></div>
+  <button id="record" aria-pressed="false">● Записать заезд · L</button>
+  <button id="mark" hidden></button>
+  <a id="saveLog" hidden>Скачать последний CSV</a>
 </nav>
 <audio id="motor" preload="none" src="assets/audio/motor.mp3"></audio>
 <audio id="skid" preload="none" src="assets/audio/skid.mp3"></audio>
@@ -55,6 +61,7 @@ import * as T from 'three';
 import {createDrive} from './drive.mjs';
 import {lotTunes as tunes} from './sedan.mjs';
 import {gamepadReader,parkingAudio} from './parking-controls.mjs';
+import {parkingLog} from './parking-log.mjs';
 import {dressSedan} from './coachwork.mjs';
 import {lotSurface,start,poles,elevation,wear,grip as gripAt} from './parking-ground.mjs';
 
@@ -345,6 +352,7 @@ const chassis=scene.children.at(-1);
 dressSedan(chassis);
 drive.enterFree(start,ground);
 const audio=parkingAudio(document.querySelector('#sound'));
+const logger=parkingLog(document.querySelector('#record'),document.querySelector('#mark'),document.querySelector('#saveLog'));
 const readPad=gamepadReader(),buttons=[...document.querySelectorAll('[data-tune]')];
 const device=document.querySelector('#device'),footer=document.querySelector('footer');
 const keyboard=footer.innerHTML,power=document.querySelector('#power'),braking=document.querySelector('#braking');
@@ -379,7 +387,8 @@ function frame(time){
     footer.innerHTML=connected?'<strong>Левый стик</strong> Руль &nbsp; <strong>R2 / L2</strong> Газ / тормоз &nbsp; <strong>✕</strong> Ручник<br><strong>□</strong> На старт &nbsp; <strong>△</strong> Камера &nbsp; <strong>Options</strong> Телеметрия':keyboard;
   }
   if(pad.change)selectMode(mode+pad.change);
-  drive.frame(time,{...pad,tune:tunes[buttons[mode].dataset.tune]});
+  const profile=buttons[mode].dataset.tune;
+  drive.frame(time,{...pad,tune:tunes[profile],profile,log:logger(pad)});
   power.value=drive.car.gas;
   braking.value=drive.car.brake;
   audio(drive.car);

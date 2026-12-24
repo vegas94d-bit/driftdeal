@@ -14,7 +14,7 @@ export function gamepadReader(){
       connected:true,steer:Math.abs(x)<=.09?0:Math.sign(x)*(Math.abs(x)-.09)/.91,
       gas:values[7]>.03?values[7]:0,back:values[6]>.03?values[6]:0,
       hand:values[0]>.5,reset:pressed(2),camera:pressed(3),hud:pressed(9),
-      change:Number(pressed(15))-Number(pressed(14))
+      change:Number(pressed(15))-Number(pressed(14)),mark:pressed(4)
     };
     previous=values;
     return input;

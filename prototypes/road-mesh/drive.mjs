@@ -161,8 +161,12 @@ export function createDrive(T,scene,camera,light){
     total=stations.at(-1).distance;
     active=true;
     last=performance.now();
-    advance=fixedClock(()=>run.tick({gas:down('KeyW')||pad?.gas||0,back:down('KeyS')||pad?.back||0,
-      steer:(down('KeyD')-down('KeyA'))||pad?.steer||0,hand:down('Space')||pad?.hand,tune:pad?.tune}));
+    advance=fixedClock(()=>{
+      const input={gas:down('KeyW')||pad?.gas||0,back:down('KeyS')||pad?.back||0,
+        steer:(down('KeyD')-down('KeyA'))||pad?.steer||0,hand:down('Space')||pad?.hand,tune:pad?.tune};
+      run.tick(input);
+      pad?.log?.sample(run.state,input,pad.profile,pad.connected);
+    });
     document.body.classList.add('racing');
     frame(last);
   }
