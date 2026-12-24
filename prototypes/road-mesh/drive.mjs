@@ -26,7 +26,12 @@ export function makeRun(stations, surface) {
     else if(back && !backHeld && !input.gas && stopped)reverse=true;
     backHeld=Boolean(back);
     if(input.gas || reverse)parked=false;
-    if(parked)return;
+    if(parked){
+      // The level lot permits steering and inspecting the new suspension before launch.
+      if(input.tune?.suspension)step(car,{...input,brake:0},surface.sample);
+      else if(car.body){car.body=null;car.steer=0;car.loads=[];}
+      return;
+    }
     const oldX=car.x,oldZ=car.z;
     const braking=reverse?input.gas:back;
     const pedals={...input,reverse,gas:reverse?back:input.gas,
@@ -108,14 +113,17 @@ function sedan(T){
 
 export function poseWheel(wheel,i,car,roadOffset){
   const {rim,radius}=wheel.userData;
-  const steer=i<2?-car.steer:0;
+  const b=car.body;
+  const steer=b?-b.angles[i]:i<2?-car.steer:0;
   if(rim){
-    wheel.rotation.set(0,steer,0);
+    // The C33 pivot already carries camber before its 180-degree model rotation.
+    const authored=-Math.sign(wheels[i].z)*.112;
+    wheel.rotation.set(b?b.camber[i]-authored:0,steer,0,'YXZ');
     // Local +Z points left after the model's half-turn. Preserve authored camber.
     rim.rotation.z=car.spin[i]*spec.radius/radius;
   }else{
     const camber=-Math.sign(wheels[i].z)*(i<2?.064:.052);
-    wheel.rotation.set(camber,steer,-car.spin[i],'YXZ');
+    wheel.rotation.set(b?b.camber[i]:camber,steer,-car.spin[i],'YXZ');
   }
   wheel.position.y=(radius??(spec.radius+.005))+roadOffset;
 }
@@ -185,12 +193,6 @@ export function createDrive(T,scene,camera,light){
     root.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(forward,up,right));
     root.position.set(c.x,p.y,c.z);
     root.visible=!inside;
-    tyres.forEach((wheel,i)=>{
-      const {x,z}=wheel.position;
-      const q=root.localToWorld(new T.Vector3(x,0,z));
-      const contact=surface.sample(q.x,q.z);
-      poseWheel(wheel,i,c,contact?contact.y-q.y:0);
-    });
     const view=chaseView(speed,slip,camera.aspect);
     orbit+=(view.yaw-orbit)*(1-Math.exp(-7*Math.max(0,dt)));
     const heading=inside?forward:forward.clone().multiplyScalar(Math.cos(orbit)).addScaledVector(right,Math.sin(orbit));
@@ -205,6 +207,30 @@ export function createDrive(T,scene,camera,light){
     const target=root.position.clone().addScaledVector(heading,inside?18:view.lookAhead).addScaledVector(up,inside?.77:view.aimHeight);
     camera.up.copy(up);
     camera.lookAt(target);
+    // Keep the chase camera and contact shadow on the road frame.
+    const b=c.body;
+    const shadow=root.children.find(child=>child.geometry?.type==='PlaneGeometry');
+    if(b){
+      const roadRotation=root.quaternion.clone();
+      root.rotation.set(-b.roll,-c.yaw,b.pitch,'YZX');
+      root.position.y=b.y;
+      if(shadow){
+        shadow.quaternion.copy(root.quaternion).invert().multiply(roadRotation);
+        shadow.rotateX(-Math.PI/2);
+        shadow.position.y=p.y-b.y+.038;
+      }
+    }else if(shadow){
+      shadow.rotation.set(-Math.PI/2,0,0);
+      shadow.position.y=.038;
+    }
+    tyres.forEach((wheel,i)=>{
+      const {x,z}=wheel.position;
+      const q=root.localToWorld(new T.Vector3(x,0,z));
+      const contact=surface.sample(q.x,q.z);
+      const offset=contact?contact.y-q.y:0;
+      const stroke=i<2 ? .05 : .055;
+      poseWheel(wheel,i,c,b?Math.max(-stroke,Math.min(stroke,offset)):offset);
+    });
     if(light.target.position.distanceTo(target)>12){
       light.target.position.copy(target);
       light.position.copy(target).add(new T.Vector3(-85,64,36));
@@ -219,11 +245,15 @@ export function createDrive(T,scene,camera,light){
       'Газ '+pct(c.gas)+'    Тормоз '+pct(c.brake),
       'Руль '+deg(c.steer)+'°    Ручник '+pct(c.lock),
       'Скольжение ЗЛ '+pct(c.rearSlip[0])+'   ЗП '+pct(c.rearSlip[1]),
+      ...(b?['ПЛ / ПП '+b.angles.slice(0,2).map(deg).join('° / ')+'°',
+        'Ход П / З, мм  '+b.travel.map(v=>Math.round(1000*v)).join('  '),
+        'Нагрузка, Н  '+c.loads.map(Math.round).join('  ')]:[]),
       ({road:'Асфальт',gravel:'Обочина',ground:'Грунт'})[p.kind]+'    μ '+p.mu.toFixed(2)+'    '+Math.round(fps)+' FPS',
       'Контакты '+hits+'    Возвраты '+resets
     ].join('\n');
     hud.dataset.pose=JSON.stringify({x:c.x,z:c.z,yaw:c.yaw,rate:c.rate,steer:c.steer,
-      reverse:c.reverse,speed,slip,rearSlip:c.rearSlip,progress,finished,hits,resets,fps,kind:p.kind,y:p.y});
+      reverse:c.reverse,speed,slip,rearSlip:c.rearSlip,progress,finished,hits,resets,fps,kind:p.kind,y:p.y,
+      travel:b?.travel,angles:b?.angles,loads:c.loads,pitch:b?.pitch,roll:b?.roll});
   }
   return {enter,enterFree:(point,ground)=>start([{...point,distance:0}],ground),exit,frame,
     get car(){return run?.state.car;},get active(){return active;}};

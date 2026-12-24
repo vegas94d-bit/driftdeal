@@ -2,7 +2,7 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Driftdeal · Луна 24 · Полигон v0.9</title>
+<title>Driftdeal · Луна 24 · Полигон v0.10</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;background:#090f21;color:#f6fafc;font:14px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
@@ -34,11 +34,11 @@ strong{color:white}#error{position:fixed;top:45%;left:10%;color:white;background
 <script type="importmap">
 {"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}
 </script>
-<header><i></i><div><b>DRIFTDEAL</b><small>ЛУНА 24 &nbsp; / &nbsp; ПОЛИГОН v0.9</small></div></header>
+<header><i></i><div><b>DRIFTDEAL</b><small>ЛУНА 24 &nbsp; / &nbsp; v0.10 · 230 Л.С.</small></div></header>
 <nav aria-label="Настройки заезда">
-  <button data-tune="A">1 · A Balanced</button>
-  <button data-tune="B">2 · B Drift</button>
-  <button data-tune="C">3 · C Aggressive</button>
+  <button data-tune="A">1 · A · База</button>
+  <button data-tune="B">2 · B · Подвеска</button>
+  <button data-tune="C">3 · C · Подвеска + руль</button>
   <button id="sound" title="M — переключить звук">Включить звук</button>
   <div id="device"></div>
 </nav>
@@ -53,7 +53,7 @@ strong{color:white}#error{position:fixed;top:45%;left:10%;color:white;background
 <script type="module">
 import * as T from 'three';
 import {createDrive} from './drive.mjs';
-import {tunes} from './sedan.mjs';
+import {lotTunes as tunes} from './sedan.mjs';
 import {gamepadReader,parkingAudio} from './parking-controls.mjs';
 import {dressSedan} from './coachwork.mjs';
 import {lotSurface,start,poles,elevation,wear,grip as gripAt} from './parking-ground.mjs';
