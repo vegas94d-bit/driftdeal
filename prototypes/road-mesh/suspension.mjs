@@ -3,19 +3,19 @@
 const rad=Math.PI/180;
 const clip=(x,l)=>Math.max(-l,Math.min(l,x));
 
-export function rack(c,stick,slip,speed,dt,front){
-  const turn=stick*(.68+.32*Math.abs(stick));
+export function rack(c,stick,slip,speed,dt,front,progressive){
+  const turn=stick*(progressive ? .88+.12*Math.abs(stick) : .68+.32*Math.abs(stick));
   const catchUp=Math.min(1,Math.max(0,stick*slip/.32));
   const deep=Math.min(1,Math.max(0,1-speed/5,(stick*slip-.24)/.42));
   const lock=(.57+(58*rad-.57)*deep)/(1+.075*speed*(1-catchUp));
   // Limited self-alignment towards front contact velocity when the stick is released.
   const trail=clip(slip+c.rate*front/Math.max(3,speed),.52);
   const assist=c.reverse?0:trail*.07*Math.min(1,speed/6)*(1-Math.abs(stick));
-  const rate=!stick?2.9:1.7+1.5*catchUp;
+  const rate=!stick?2.9:progressive?1.85+1.05*catchUp:1.7+1.5*catchUp;
   return c.steer+clip(turn*lock+assist-c.steer,rate*dt);
 }
 
-export function suspension(c,wheels,spec,dt,gravity){
+export function suspension(c,wheels,spec,dt,gravity,grip){
   const {mass,front,rear,track,height}=spec;
   const base=front+rear,weight=mass*gravity;
   const road=c.contacts.map(p=>p.y??0);
@@ -35,7 +35,8 @@ export function suspension(c,wheels,spec,dt,gravity){
     const stroke=leading ? .05 : .055;
     const delta=road[i]-b.y-x*b.pitch-z*b.roll;
     const velocity=clip((road[i]-b.road[i])/dt,1.8)-b.vy-x*b.vp-z*b.vr;
-    const spring=(leading?80000:48000)*delta+180000*Math.max(0,delta-stroke);
+    const stiffness=grip?(leading?69000:59000):(leading?80000:48000);
+    const spring=stiffness*delta+180000*Math.max(0,delta-stroke);
     const damper=(leading?4800:4100)*velocity;
     const load=delta < -stroke?0:Math.max(0,rest+spring+damper);
     c.loads[i]=load;

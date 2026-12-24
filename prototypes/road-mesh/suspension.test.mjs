@@ -10,19 +10,12 @@ function drive(c,tune,n,input={},sample=flat){
   for(let i=0;i<n;i++)assert.ok(step(c,{tune,...input},sample));
 }
 
-test('all lot profiles peak at 230 metric hp and leave the old curve intact',()=>{
-  for(const tune of [A,B,C]){
-    let peak=0;
-    for(let v=0;v<=75;v+=.25)peak=Math.max(peak,v*driveForce(v,tune));
-    assert.ok(Math.abs(peak-169164.7125)<.01);
-  }
-  assert.equal(driveForce(21,tunes.C),6250);
-});
-test('A retains Aggressive chassis settings without suspension',()=>{
-  assert.deepEqual(A,{...tunes.C,power:A.power});
+test('A retains the v0.10 C chassis and leaves the road curve intact',()=>{
+  assert.equal(driveForce(21),6250);
+  assert.deepEqual(A,{...tunes.C,suspension:true,assisted:true,rb20:true});
   const c=spawn(start);
   drive(c,A,240,{gas:1,steer:.3});
-  assert.equal(c.body,null);
+  assert.ok(c.body && c.box);
 });
 test('four springs support the static mass on the flat and on a plane',()=>{
   for(const slope of [0,.03]){
@@ -85,7 +78,7 @@ test('switches preserve drive, B and C share suspension state',()=>{
   drive(c,C,1,{gas:1});
   assert.equal(c.body,body);
   drive(c,A,1,{gas:1});
-  assert.ok(telemetry(c).speed>7 && c.x>6 && !c.body);
+  assert.ok(telemetry(c).speed>7 && c.x>6 && c.body===body);
 });
 test('alternating steer, braking and rough roads stay bounded at 120 Hz',()=>{
   const c=spawn(start);

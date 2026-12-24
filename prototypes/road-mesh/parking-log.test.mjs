@@ -34,6 +34,12 @@ test('CSV samples at 20 Hz and retains short events across profiles and resets',
   assert.ok(+rows.at(-4).load_N_rl>0);
   assert.equal(rows.at(-3).handbrake,'1');
   assert.equal(rows.at(-2).hits,'1');
-  assert.equal(rows.at(-2).travel_mm_fl,'');
+  assert.ok(Number.isFinite(parseFloat(rows.at(-2).travel_mm_fl)));
+  assert.equal(rows.at(-2).gear,'1');
+  assert.ok(+rows.at(-2).rpm>=650);
+  for(const id of ['fl','fr','rl','rr']){
+    for(const field of ['usage','lateral_N','longitudinal_N','slip_angle_deg'])
+      assert.ok(Number.isFinite(parseFloat(rows[18][field+'_'+id])));
+  }
   assert.equal(rows.at(-1).reset,'1');
 });

@@ -2,7 +2,7 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Driftdeal · Луна 24 · Полигон v0.10</title>
+<title>Driftdeal · Луна 24 · Полигон v0.11</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;background:#090f21;color:#f6fafc;font:14px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
@@ -15,6 +15,8 @@ small{display:block;font:bold 10px "Segoe UI";letter-spacing:2px;color:#a6e5ec;m
 aside,footer,#telemetry{background:#071120de;border:1px solid #c0dcff33;border-radius:10px;padding:13px 18px}
 aside{left:3vw;bottom:5vh;min-width:192px;border-left:3px solid #ffae61}
 #race{font:bold italic 25px Arial}
+#rpm{margin-top:5px;font:bold 14px Consolas;color:#ffbe72}
+#rpm progress{width:100px;margin-right:8px;accent-color:currentColor}
 #grip{color:#92efe4;margin-top:6px}
 nav{position:fixed;z-index:2;right:3vw;top:4vh;background:#071120ed;padding:7px;border-radius:12px;border:1px solid #c0dcff33}
 button{background:transparent;color:#e2ecfe;font:600 13px "Segoe UI";cursor:pointer;border:none;padding:9px 13px;border-radius:7px}
@@ -37,23 +39,24 @@ strong{color:white}#error{position:fixed;top:45%;left:10%;color:white;background
 <script type="importmap">
 {"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}
 </script>
-<header><i></i><div><b>DRIFTDEAL</b><small>ЛУНА 24 &nbsp; / &nbsp; v0.10 · 230 Л.С.</small></div></header>
+<header><i></i><div><b>DRIFTDEAL</b><small>ЛУНА 24 &nbsp; / &nbsp; v0.11 · RB20DET</small></div></header>
 <nav aria-label="Настройки заезда">
-  <button data-tune="A">1 · A · База</button>
-  <button data-tune="B">2 · B · Подвеска</button>
-  <button data-tune="C">3 · C · Подвеска + руль</button>
+  <button data-tune="A">1 · A Control</button>
+  <button data-tune="B">2 · B Grip</button>
+  <button data-tune="C">3 · C Simcade</button>
   <button id="sound" title="M — переключить звук">Включить звук</button>
   <div id="device"></div>
-  <button id="record" aria-pressed="false">● Записать заезд · L</button>
+  <button id="record" aria-pressed="false">● Автозапись при старте · L</button>
   <button id="mark" hidden></button>
   <a id="saveLog" hidden>Скачать последний CSV</a>
 </nav>
 <audio id="motor" preload="none" src="assets/audio/motor.mp3"></audio>
 <audio id="skid" preload="none" src="assets/audio/skid.mp3"></audio>
-<aside><div id="race"></div><div id="grip"></div>
+<aside><div id="race"></div><div id="rpm"><progress max="7400" value="650"></progress><span></span></div><div id="grip"></div>
 <div id="meters">Газ <progress id="power" max="1" value="0"></progress> Тормоз <progress id="braking" max="1" value="0"></progress></div></aside>
 <div id="telemetry" hidden></div>
 <footer><strong>W S</strong> Газ / тормоз &nbsp; <strong>A D</strong> Руль &nbsp; <strong>Space</strong> Ручник<br>
+<strong>Q / E</strong> Передача ↓ / ↑ &nbsp; <strong>F</strong> Метка<br>
 <strong>R</strong> На старт &nbsp; <strong>C</strong> Камера &nbsp; <strong>H</strong> Телеметрия</footer>
 <div id="error"></div>
 <script type="module">
@@ -356,7 +359,8 @@ const logger=parkingLog(document.querySelector('#record'),document.querySelector
 const readPad=gamepadReader(),buttons=[...document.querySelectorAll('[data-tune]')];
 const device=document.querySelector('#device'),footer=document.querySelector('footer');
 const keyboard=footer.innerHTML,power=document.querySelector('#power'),braking=document.querySelector('#braking');
-let mode=1,connected;
+const tach=document.querySelector('#rpm'),bar=tach.querySelector('progress'),digits=tach.querySelector('span');
+let mode=2,connected;
 function selectMode(index){
   mode=(index+buttons.length)%buttons.length;
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)));
@@ -384,11 +388,17 @@ function frame(time){
     connected=Boolean(pad.connected);
     device.textContent=connected?'Геймпад подключён · ◀ ▶ смена режима':gamepads?
       'Клавиатура · Для подключения геймпада нажми на нём кнопку':'Клавиатура · Браузер ограничил доступ к геймпаду';
-    footer.innerHTML=connected?'<strong>Левый стик</strong> Руль &nbsp; <strong>R2 / L2</strong> Газ / тормоз &nbsp; <strong>✕</strong> Ручник<br><strong>□</strong> На старт &nbsp; <strong>△</strong> Камера &nbsp; <strong>Options</strong> Телеметрия':keyboard;
+    footer.innerHTML=connected?'<strong>Левый стик</strong> Руль &nbsp; <strong>R2 / L2</strong> Газ / тормоз &nbsp; <strong>✕</strong> Ручник<br><strong>L1 / R1</strong> Передача ↓ / ↑ &nbsp; <strong>○</strong> Метка<br><strong>□</strong> На старт &nbsp; <strong>△</strong> Камера &nbsp; <strong>Options</strong> Телеметрия':keyboard;
   }
   if(pad.change)selectMode(mode+pad.change);
   const profile=buttons[mode].dataset.tune;
   drive.frame(time,{...pad,tune:tunes[profile],profile,log:logger(pad)});
+  const box=drive.car.box;
+  if(box){
+    bar.value=box.rpm;
+    tach.style.color=box.rpm>6550||box.blocked?'#ff796b':'#ffbe72';
+    digits.textContent=box.blocked?'Высокие обороты':Math.round(box.rpm/10)*10+' об/мин';
+  }
   power.value=drive.car.gas;
   braking.value=drive.car.brake;
   audio(drive.car);

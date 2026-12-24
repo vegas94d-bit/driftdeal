@@ -135,18 +135,22 @@ export function createDrive(T,scene,camera,light){
   const keys=new Set(),hud=document.getElementById('telemetry'),status=document.getElementById('race');
   let active=false,inside=false,run,surface,advance,last,fps=0,total,orbit=0;
   const down=code=>Number(keys.has(code));
-  let pad=null;
+  let pad=null,pendingShift=0;
   addEventListener('keydown',e=>{
     if(!active)return;
     if(['Space','KeyW','KeyS','KeyA','KeyD','KeyR','KeyC','KeyH'].includes(e.code))e.preventDefault();
     if(e.repeat)return;
     keys.add(e.code);
+    if(pad?.tune?.rb20 && !e.ctrlKey && !e.altKey){
+      if(e.code==='KeyE')pendingShift=1;
+      if(e.code==='KeyQ')pendingShift=-1;
+    }
     if(e.code==='KeyR')run.reset(run.state.finished||e.shiftKey);
     if(e.code==='KeyC')inside=!inside;
     if(e.code==='KeyH')hud.hidden=!hud.hidden;
   });
   addEventListener('keyup',e=>keys.delete(e.code));
-  addEventListener('blur',()=>keys.clear());
+  addEventListener('blur',()=>{keys.clear();pendingShift=0;});
 
   function enter(stations,road,shoulder,terrain,runs){
     const layers=[[road,'road',1],[shoulder,'gravel',.66],[terrain,'ground',.44]]
@@ -163,7 +167,9 @@ export function createDrive(T,scene,camera,light){
     last=performance.now();
     advance=fixedClock(()=>{
       const input={gas:down('KeyW')||pad?.gas||0,back:down('KeyS')||pad?.back||0,
-        steer:(down('KeyD')-down('KeyA'))||pad?.steer||0,hand:down('Space')||pad?.hand,tune:pad?.tune};
+        steer:(down('KeyD')-down('KeyA'))||pad?.steer||0,hand:down('Space')||pad?.hand,
+        shift:pendingShift,tune:pad?.tune};
+      pendingShift=0;
       run.tick(input);
       pad?.log?.sample(run.state,input,pad.profile,pad.connected);
     });
@@ -179,6 +185,7 @@ export function createDrive(T,scene,camera,light){
   function frame(time,controls=null){
     if(!active||!Number.isFinite(time))return;
     pad=controls;
+    if(pad?.shift)pendingShift=pad.shift;
     if(pad?.reset)run.reset(true);
     if(pad?.camera)inside=!inside;
     if(pad?.hud)hud.hidden=!hud.hidden;
@@ -243,12 +250,16 @@ export function createDrive(T,scene,camera,light){
     const deg=n=>(n*180/Math.PI).toFixed(1);
     const pct=n=>Math.round(100*n)+'%';
     const distance=total?'   ·   '+Math.round(progress)+' / '+Math.round(total)+' м':'';
-    status.innerText=finished?'Финиш · R — повтор':(c.reverse?'R · ':'D · ')+Math.round(speed*3.6)+' км/ч'+distance;
+    const gear=c.reverse?'R':c.box?.gear??'D';
+    status.innerText=finished?'Финиш · R — повтор':gear+' · '+Math.round(speed*3.6)+' км/ч'+distance;
     hud.innerText=[
       'Занос '+deg(slip)+'°    Рыскание '+deg(c.rate)+'°/с',
       'Газ '+pct(c.gas)+'    Тормоз '+pct(c.brake),
       'Руль '+deg(c.steer)+'°    Ручник '+pct(c.lock),
       'Скольжение ЗЛ '+pct(c.rearSlip[0])+'   ЗП '+pct(c.rearSlip[1]),
+      ...(c.box?['Увод °  '+c.slipAngles.map(deg).join('  '),
+        'Боковая Н  '+c.sideN.map(Math.round).join('  '),
+        'Сцепление  '+c.usage.map(pct).join('  ')]:[]),
       ...(b?['ПЛ / ПП '+b.angles.slice(0,2).map(deg).join('° / ')+'°',
         'Ход П / З, мм  '+b.travel.map(v=>Math.round(1000*v)).join('  '),
         'Нагрузка, Н  '+c.loads.map(Math.round).join('  ')]:[]),
@@ -257,7 +268,8 @@ export function createDrive(T,scene,camera,light){
     ].join('\n');
     hud.dataset.pose=JSON.stringify({x:c.x,z:c.z,yaw:c.yaw,rate:c.rate,steer:c.steer,
       reverse:c.reverse,speed,slip,rearSlip:c.rearSlip,progress,finished,hits,resets,fps,kind:p.kind,y:p.y,
-      travel:b?.travel,angles:b?.angles,loads:c.loads,pitch:b?.pitch,roll:b?.roll});
+      travel:b?.travel,angles:b?.angles,loads:c.loads,pitch:b?.pitch,roll:b?.roll,
+      gear,rpm:c.box?.rpm});
   }
   return {enter,enterFree:(point,ground)=>start([{...point,distance:0}],ground),exit,frame,
     get car(){return run?.state.car;},get active(){return active;}};

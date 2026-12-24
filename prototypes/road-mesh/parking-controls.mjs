@@ -14,22 +14,23 @@ export function gamepadReader(){
       connected:true,steer:Math.abs(x)<=.09?0:Math.sign(x)*(Math.abs(x)-.09)/.91,
       gas:values[7]>.03?values[7]:0,back:values[6]>.03?values[6]:0,
       hand:values[0]>.5,reset:pressed(2),camera:pressed(3),hud:pressed(9),
-      change:Number(pressed(15))-Number(pressed(14)),mark:pressed(4)
+      change:Number(pressed(15))-Number(pressed(14)),mark:pressed(1),
+      shift:Number(pressed(5))-Number(pressed(4))
     };
     previous=values;
     return input;
   };
 }
 
-// The engine loop follows wheel speed and load, not a simulated gearbox.
+// Manual mode follows the crankshaft. The reference mode retains the original loop.
 export function soundLevels(car){
   const {speed,slip}=telemetry(car);
   const tread=Math.abs((car.rearOmega[0]+car.rearOmega[1])*.5*spec.radius)||0;
   const scrub=Math.abs(Math.sin(slip))*speed;
   const spin=Math.max(...car.rearSlip.map(Math.abs))*Math.min(speed,12);
   return {
-    pitch:.49+Math.min(1.48,tread*.04+car.gas*.23),
-    motor:.13+.29*car.gas+Math.min(.11,speed*.006),
+    pitch:car.box?.rpm ? .49+(car.box.rpm-650)/4500 : .49+Math.min(1.48,tread*.04+car.gas*.23),
+    motor:(.13+.29*car.gas+Math.min(.11,speed*.006))*(car.box?.shift>0 ? .6 : 1),
     skid:Math.min(.28,Math.max(0,Math.max(scrub,spin*.48)-1.12)*.058),
     skidPitch:.85+Math.min(.36,speed*.011)
   };

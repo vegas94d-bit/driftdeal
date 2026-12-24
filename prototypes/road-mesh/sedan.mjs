@@ -1,4 +1,5 @@
 import {rack as assistedRack,suspension} from './suspension.mjs';
+import {transmission} from './gearbox.mjs';
 // SI units. Heading 0 = +X, positive yaw turns right toward +Z.
 export const DT=1/120;
 export const spec={mass:1390,inertia:2850,front:1.26,rear:1.41,track:1.51,
@@ -11,12 +12,12 @@ export const tunes={
   B:{coupling:32,bias:720,reserve:.34,damping:.62},
   C:{coupling:48,bias:1050,reserve:.31,damping:.59}
 };
-// Peak wheel power in watts. All three profiles share the same final drive.
-const lotBase={...tunes.C,power:230*735.49875};
+const lotBase={...tunes.C,suspension:true,assisted:true,rb20:true};
+const grip={...lotBase,grip:true};
 export const lotTunes={
   A:lotBase,
-  B:{...lotBase,suspension:true},
-  C:{...lotBase,suspension:true,assisted:true}
+  B:grip,
+  C:{...grip,progressive:true,reserve:.41,coupling:58,bias:1280}
 };
 const base=front+rear,g=9.81;
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
@@ -26,7 +27,7 @@ export const wheels=[front,-rear].flatMap(x=>[-track/2,track/2].map(z=>({x,z})))
 export function spawn({x,z,tx=1,tz=0}) {
   return {x,z,yaw:Math.atan2(tz,tx),vx:0,vz:0,rate:0,steer:0,gas:0,brake:0,
     reverse:false,lock:0,ax:0,az:0,spin:[0,0,0,0],rearOmega:[],rearSlip:[0,0],
-    loads:[],usage:[],contacts:[]};
+    loads:[],usage:[],contacts:[],slipAngles:[],sideN:[],pushN:[]};
 }
 
 // Solve I*dω/dt = (drive - brake - Fx)*radius in tread speed units.
@@ -35,12 +36,14 @@ function rearForce(c,j,v,capacity,brake,rolling,bias,tune){
   const tread=(c.rearOmega[j]??v/radius)*radius;
   const gain=DT*radius*radius/spec.wheelInertia;
   // Taper at high tread speed so an unloaded wheel cannot spin up indefinitely.
-  const drive=c.reverse
+  const drive=c.box?c.box.force:c.reverse
     ? -spec.reverseForce*clamp((6+tread)/2,-1,1)
-    : driveForce(tread,tune);
-  const free=tread+gain*(drive*.5+bias)*c.gas*(1-c.lock);
+    : driveForce(tread);
+  const throttle=tune.progressive&&!c.reverse ? c.gas*(.75+.25*c.gas) : c.gas;
+  const free=tread+gain*(drive*.5+(drive?bias:0))*throttle*(1-c.lock);
+  if(c.box)brake+=c.box.drag*.5*(1-c.lock);
   const ref=Math.max(2,Math.abs(v));
-  const k=capacity*10/ref;
+  const k=capacity*(tune.progressive?12:10)/ref;
   // Brake torque can hold a stopped wheel, but cannot turn it backwards.
   const hold=free/gain-clamp(-k*v,-capacity,capacity);
   const available=free-gain*clamp(hold,-brake-rolling,brake+rolling);
@@ -51,8 +54,8 @@ function rearForce(c,j,v,capacity,brake,rolling,bias,tune){
   return force;
 }
 
-export function driveForce(tread,tune){
-  const force=tune.power ? tune.power/Math.max(21,tread) : spec.drive*Math.min(1,21/Math.max(1,tread));
+export function driveForce(tread){
+  const force=spec.drive*Math.min(1,21/Math.max(1,tread));
   return force*clamp((72-tread)/8,0,1);
 }
 
@@ -73,7 +76,7 @@ export function step(c,input,sample){
   // Extra lock only while catching a large slide. Ordinary turns keep the v0.7 rack.
   const rack=.57+.22*clamp((steer*slip-.24)/.36,0,1);
   const limit=rack/(1+.075*speed*(1-catchAmount));
-  c.steer=tune.assisted?assistedRack(c,steer,slip,speed,DT,front):
+  c.steer=tune.assisted?assistedRack(c,steer,slip,speed,DT,front,tune.progressive):
     follow(c.steer,steer*limit,!steer?2.6:steer*c.steer<0?3:1.55+1.6*catchAmount);
   if(Boolean(input.reverse)!==c.reverse && speed<.35){
     c.reverse=Boolean(input.reverse);
@@ -83,6 +86,8 @@ export function step(c,input,sample){
   c.gas=follow(c.gas,c.brake>.03?0:clamp(input.gas||0,0,1),4);
   // Full pull in 125 ms. Restore rear grip and drive together over ~360 ms.
   c.lock=follow(c.lock,input.hand?1:0,input.hand?8:2.8);
+  if(tune.rb20)transmission(c,input,DT,radius);
+  else c.box=null;
   const center=sample(c.x,c.z);
   if(!center)return false;
   const normalG=g*center.ny;
@@ -98,7 +103,7 @@ export function step(c,input,sample){
     if(!contact)return false;
     c.contacts[i]=contact;
   }
-  if(tune.suspension)suspension(c,wheels,spec,DT,normalG);
+  if(tune.suspension)suspension(c,wheels,spec,DT,normalG,tune.grip);
   else c.body=null;
   let fx=0,fz=0,moment=0;
   for(let i=0;i<4;i++){
@@ -109,12 +114,14 @@ export function step(c,input,sample){
     const vx=c.vx-c.rate*rz,vz=c.vz+c.rate*rx;
     const longitudinal=a*vx+b*vz,lateral=a*vz-b*vx;
     const load=c.body?c.loads[i]:mass*normalG*(leading?frontShare:1-frontShare)*(.5-Math.sign(z)*transfer);
-    const limit=load*contact.mu*(leading?1.06:1-.55*c.lock)*(c.body?.grip[i]??1);
+    const frontGrip=tune.grip?1.10:1.06;
+    const limit=load*contact.mu*(leading?frontGrip:1-.55*c.lock)*(c.body?.grip[i]??1);
     const brake=spec.brakes*c.brake*(leading?.33:.17)+(leading?0:4200*c.lock);
     const rolling=contact.kind==='ground'?320:contact.kind==='gravel'?95:36;
     // Slip velocity regularisation prevents the tyre law becoming singular at rest.
-    const ratio=lateral/(.58+Math.abs(longitudinal)*(leading?.086:.06));
-    const fade=c.body && leading ? .14*Math.tanh(Math.max(0,Math.abs(ratio)-1.9)*.6) : 0;
+    const compliance=leading?(tune.grip ? .067 : .086):.06;
+    const ratio=lateral/(.58+Math.abs(longitudinal)*compliance);
+    const fade=c.body && leading ? (tune.grip ? .10 : .14)*Math.tanh(Math.max(0,Math.abs(ratio)-1.9)*.6) : 0;
     const corner=Math.tanh(ratio)*(1-fade);
     // Reserve some lateral grip before solving drive force, then enforce the friction circle.
     const push=leading?-(brake+rolling)*Math.tanh(longitudinal/.38):
@@ -126,6 +133,9 @@ export function step(c,input,sample){
     fx+=wx; fz+=wz;
     moment+=rx*wz-rz*wx;
     c.loads[i]=load;
+    c.slipAngles[i]=Math.atan2(-lateral,Math.abs(longitudinal));
+    c.sideN[i]=side*scale;
+    c.pushN[i]=push*scale;
     c.usage[i]=limit?scale*Math.hypot(push,side)/limit:0;
     c.spin[i]+=DT*(leading?longitudinal/radius:c.rearOmega[i-2]);
   }
